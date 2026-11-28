@@ -1,5 +1,3 @@
 - step: ai-mistral-text
   args:
-    - '${prev}' # prompt
-  context:
-    SYSTEM_PROMPT: ""
+    - ${prev} # prompt

@@ -3,14 +3,14 @@
  * args[0] = directory path to create
  */
 export async function nyno_mkdir(args, context) {
-  const fs_write = context.SYSTEM.context.fs_write;
+  const fs_write = context.system.context.fs_write;
   const dirPath = args?.[0];
 
-  const setName = context?.set_context ?? "prev";
+  const setName = context?.set ?? "prev";
 
   if (!dirPath || typeof dirPath !== "string") {
     context[setName + "_error"] = {
-      errorMessage: "Invalid or missing directory path in args[0]"
+      error_message: "Invalid or missing directory path in args[0]"
     };
     return -1;
   }
@@ -21,7 +21,7 @@ export async function nyno_mkdir(args, context) {
 
     if (result[0] !== 0) {
       context[setName + "_error"] = {
-        errorMessage: result[1].message,
+        error_message: result[1].message,
         path: dirPath
       };
       return -1;
@@ -36,7 +36,7 @@ export async function nyno_mkdir(args, context) {
     return 0;
   } catch (error) {
     const errObj = {
-      errorMessage: error.message,
+      error_message: error.message,
       path: dirPath,
     };
     console.log('errObj',errObj);

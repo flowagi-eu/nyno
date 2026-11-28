@@ -1,6 +1,6 @@
 export async function nyno_cp(args, context) {
-  const setName = context?.set_context ?? "prev";
-  const writeFs = context.SYSTEM.fs_write;
+  const setName = context?.set ?? "prev";
+  const writeFs = context.system.fs_write;
 
   try {
     const source = args?.[0];
@@ -8,7 +8,7 @@ export async function nyno_cp(args, context) {
 
     if (!source || !dest) {
       context[setName + "_error"] = {
-        errorMessage: "usage: cp <src> <dest>",
+        error_message: "usage: cp <src> <dest>",
       };
       return -1;
     }
@@ -28,7 +28,7 @@ export async function nyno_cp(args, context) {
     return 0;
   } catch (err) {
     context[setName + "_error"] = {
-      errorMessage: err.message,
+      error_message: err.message,
     };
 
     return -1;

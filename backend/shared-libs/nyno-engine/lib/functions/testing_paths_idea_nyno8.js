@@ -248,12 +248,6 @@ async function executeNode({
    */
 
 try {
-console.log(JSON.stringify({
-    'deltaResult code': deltaResult[0]
-    }));
-    console.log(JSON.stringify({
-    'deltaResult keys length': Object.keys(deltaResult[1])
-    }));
 } catch(err){
    console.log('258 deltaResult',deltaResult);
    throw new Error(String(err));
@@ -526,6 +520,7 @@ function recordExecution({
   /*
    * Normal result.
    */
+
   const log = {
     node: task.node,
 
@@ -548,9 +543,6 @@ function recordExecution({
 
 
 
-  console.log(JSON.stringify({
-    'log keys length': Object.keys(log).length
-    }));
 
   if (execution.error) {
     log.error =
@@ -780,9 +772,6 @@ export async function traverseFullGraph(
 
 
 
-      console.log('execution executeNode.r', JSON.stringify({
-        r:execution.r
-        }));
       /*
        * --------------------------------------------------------
        * RECORD RESULT

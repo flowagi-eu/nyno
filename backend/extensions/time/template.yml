@@ -1,5 +1,5 @@
-- step: nyno-time
+- step: time
   context:
-    set_context: "time"
+    set: "time"
     FORMAT: "timestamp"
     # also supports Y-m-d H:i:s

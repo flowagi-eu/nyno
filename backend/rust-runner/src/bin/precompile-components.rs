@@ -6,12 +6,19 @@ use wasmtime::{component::Component, Engine};
 fn main() -> Result<()> {
     let _ = dotenvy::dotenv();
 
-    // Read plugin directories from the environment.
-    let dirs_json = env::var("NYNO_CORE_PLUGINS_DIRS")
-        .context("NYNO_CORE_PLUGINS_DIRS is missing")?;
 
-    let dirs: Vec<String> = serde_json::from_str(&dirs_json)
-        .context("NYNO_CORE_PLUGINS_DIRS must be a JSON array of directory paths")?;
+// Read plugin directories from the environment.
+let dirs_env = env::var("NYNO_EXTENSION_DIRS")
+    .context("NYNO_EXTENSION_DIRS is missing")?;
+
+let dirs: Vec<String> = dirs_env
+    .split(',')
+    .map(str::trim)
+    .filter(|p| !p.is_empty())
+    .map(String::from)
+    .collect();
+
+
 
     // Use the same engine configuration as the runner.
     let engine = Engine::default();

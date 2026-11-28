@@ -43,8 +43,8 @@ export async function loadWasm(fnName) {
     const client = await getClient();
 
     // Preserve original Python runner behavior
-    if (context.SYSTEM) {
-      delete context.SYSTEM;
+    if (context.system) {
+      delete context.system;
     }
 
     console.log('wasm client run', fnName, args, context);

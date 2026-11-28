@@ -1,2 +1,3 @@
-- step: nyno-ls-objs
-  args: [dir]
+- step: file-list
+  args: 
+    - path/to/dir

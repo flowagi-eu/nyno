@@ -15,7 +15,7 @@
  */
 export async function scaleway_tem_email(args, context) {
     const [to, subject, textContent, htmlContent] = args;
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
 
     // Validate required arguments
     if (!to || !subject || (!textContent && !htmlContent) ) {
@@ -60,8 +60,8 @@ export async function scaleway_tem_email(args, context) {
   {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
-      "X-Auth-Token": apiKey
+      "content-type": "application/json",
+      "x-auth-token": apiKey
     },
     body: JSON.stringify(emailPayload)
   }

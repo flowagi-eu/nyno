@@ -1,4 +1,4 @@
-export function nyno_set_context(args,context){
+export function context_set(args,context){
   const [key,value] = args;
   return main(key,value);
 }

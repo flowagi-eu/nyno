@@ -15,27 +15,27 @@ export async function http_post(args, context) {
 
   newContext['last_http_method'] = 'post';
   if (!url) {
-    newContext.HTTP_LAST_RESPONSE = null;
-    newContext.HTTP_LAST_STATUS = null;
-    newContext.HTTP_LAST_ERROR = "No URL provided";
+    newContext.http_last_response = null;
+    newContext.http_last_status = null;
+    newContext.http_last_error = "No URL provided";
     return [output,newContext];
   }
 
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
+      headers: { "content-type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : null,
     });
 
     const text = await response.text();
 
     newContext[setName] = text;
-    newContext[setName + "_meta"] = { HTTP_STATUS: response.status, HTTP_ERROR: response.ok ? null : `HTTP error ${response.status}`};
+    newContext[setName + "_meta"] = { http_status: response.status, http_error: response.ok ? null : `HTTP error ${response.status}`};
 
     // _meta: try to parse response as json, , default true
     let json = {};
-    if((context.POST_PARSE_JSON ?? true) === true) {
+    if((context.post_parse_json ?? true) === true) {
       try {
         json = JSON.parse(text);
          newContext[setName + "_meta"]['json'] = json;
@@ -48,8 +48,8 @@ export async function http_post(args, context) {
     output = response.ok ? 0 : 1; // 0 = success, 1 = failure
     return [output,newContext];
   } catch (err) {
-    newContext[setName] = { HTTP_RESPONSE:"", HTTP_STATUS: "", HTTP_ERROR: err.message};
-    newContext[setName + "_error"] = { HTTP_ERROR: err.message};
+    newContext[setName] = { http_response:"", http_status: "", http_error: err.message};
+    newContext[setName + "_error"] = { http_error: err.message};
     return [-1,newContext];
   }
 

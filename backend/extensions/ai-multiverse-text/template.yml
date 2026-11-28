@@ -1,2 +1,4 @@
 - step: ai-multiverse-text
-  args: ['${prev}']
+  args:
+    - ${prev} # prompt
+

@@ -25,7 +25,7 @@ import registry from "./registry.js";
  * REGISTRY → ROUTES COMPILER
  * =========================
  *
- * THIS IS THE ENTIRE ROUTING SYSTEM
+ *  ROUTING
  */
 for (const route of registry) {
   const method = route.method.toLowerCase();

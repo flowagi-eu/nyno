@@ -1,15 +1,15 @@
 export async function file_move(args, context) {
   try {
-    const writeFs = context.SYSTEM.fs_write;
+    const writeFs = context.system.fs_write;
 
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
 
     const source = args?.[0];
     let dest = args?.[1];
 
     if (!source || !dest) {
       context[setName + "_error"] = {
-        errorMessage: "usage: mv <src> <dest>",
+        error_message: "usage: mv <src> <dest>",
       };
       return [-1, context];
     }
@@ -31,7 +31,7 @@ export async function file_move(args, context) {
     const setName = context?.set_context ?? "prev";
 
     context[setName + "_error"] = {
-      errorMessage: err.message,
+      error_message: err.message,
     };
 
     return [-1,context];

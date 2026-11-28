@@ -11,13 +11,14 @@ const defaultDirs = [
   path.join(process.cwd(), 'my-extensions'),
 ];
 
-const dirs = JSON.parse(
-  process.env.NYNO_CORE_PLUGINS_DIRS ?? JSON.stringify(defaultDirs)
-);
+const dirs = (process.env.NYNO_EXTENSION_DIRS ?? defaultDirs.join(","))
+  .split(",")
+  .map(p => p.trim())
+  .filter(Boolean);
 
 loadAllExtensions(dirs);
 
-// Flat registry for SYSTEM keys — extend from anywhere
+// Flat registry for system keys — extend from anywhere
 const systemExt = {
 };
 
@@ -28,7 +29,7 @@ export function extendSystem(key, value) {
 export async function runTaskSync(dirs, workflow, context) {
   const [sandboxfs_read, sandboxfs_write] = await createSandboxFs();
   const customContext = {
-    SYSTEM: {
+    system: {
       ...systemExt,
       fs_read: sandboxfs_read,
       fs_write: sandboxfs_write,
@@ -41,7 +42,6 @@ export async function runTaskSync(dirs, workflow, context) {
 export const taskManager = createTaskManager({
   runTaskFn: async (taskId, input, ctx) => {
     const { workflow, context } = input.json ?? {};
-    const dirs = JSON.parse(process.env.NYNO_CORE_PLUGINS_DIRS ?? '[]');
     let raw = {};
     try {
       raw.lastJson = await runTaskSync(dirs, workflow, context);

@@ -18,18 +18,15 @@ if (obj.context === undefined || obj.context === null) {
   obj.context = {};
 }
 
-  // add custom context like .SYSTEM
+  // add custom context like .system
   if(customContext) {
     for(const key of Object.keys(customContext)){
       obj.context[key] = customContext[key];
     }
   }
 
-  console.log(JSON.stringify({
-    'obj.context keys': Object.keys(obj.context).length
-    }));
 
-  // Custom mode NYNO_INC_WORKFLOW (to include workflow in contex, needs securitty masking SYSTEM)
+  // Custom mode NYNO_INC_WORKFLOW (to include workflow in contex, needs securitty masking)
   //if(obj.context && "NYNO_INC_WORKFLOW" in obj.context && obj.context.NYNO_INC_WORKFLOW){
 	//obj.context.NYNO_WORKFLOW_OBJ = JSON.parse(JSON.stringify(yamlObj));
   //}
@@ -51,14 +48,10 @@ if (obj.context === undefined || obj.context === null) {
   let flattenedObj = flattenWorkflow(obj);
 
 
-console.log(JSON.stringify({
-    'flattenedObj steps': flattenedObj.steps.length
-    }));
   
 
 const steps = Array.from(new Set(Object.values(flattenedObj.steps).filter(v => typeof v === "string")));
 
-// console.log(JSON.stringify({ts:Date.now(), t: 'flattenObj shape',d:{steps, flattenedObj}})); 
 
   const FUNCTIONS = await loadAllExtensions(dirs);
 
@@ -73,9 +66,6 @@ const steps = Array.from(new Set(Object.values(flattenedObj.steps).filter(v => t
           // Normal agentless runner step
         const res = await processJob(FUNCTIONS,step, args,context);
 
-  console.log(JSON.stringify({
-    'res code in dynmamicFunc': res[0]
-    }));
 
 
 	return res; // [retCode,deltaObj]
@@ -116,7 +106,8 @@ if(true) {
   if(flattenedObj.context && "NYNO_ONE_VAR" in flattenedObj.context) {
   	// early return for one var
      //workflowResult = workflowResult.one_var;
-     const short = { execution: workflowResult.one_var };
+     const short = {};
+     short[flattenedObj.context.NYNO_ONE_VAR] = workflowResult.one_var;
 	return short;
   } else {
      workflowResult = workflowResult.result;
@@ -147,8 +138,8 @@ if(true) {
 }
 
 
-function maskSecretsAndDeleteInternal(data, patterns = ["API_", "SECRET_"]) {
-  const internalKeys = new Set(["SYSTEM","__renderedKeys", "workflowId", "__n_id"]);
+function maskSecretsAndDeleteInternal(data, patterns = ["api_", "secret_"]) {
+  const internalKeys = new Set(["system","__renderedKeys", "workflowId", "__n_id"]);
 
   function walk(obj) {
     if (!obj || typeof obj !== "object") return;

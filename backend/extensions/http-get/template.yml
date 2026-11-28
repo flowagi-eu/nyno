@@ -1,4 +1,4 @@
-- step: nyno-http-get
+- step: http-get
   args:
     - ${URL}
     # optional - header: value

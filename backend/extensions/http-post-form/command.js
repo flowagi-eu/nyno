@@ -13,9 +13,9 @@ export async function http_post_form(args, context) {
   context["last_http_method"] = "post_form";
 
   if (!url) {
-    context.HTTP_LAST_RESPONSE = null;
-    context.HTTP_LAST_STATUS = null;
-    context.HTTP_LAST_ERROR = "No URL provided";
+    context.http_last_response = null;
+    context.http_last_status = null;
+    context.http_last_error = "No URL provided";
     return output;
   }
 
@@ -37,8 +37,8 @@ export async function http_post_form(args, context) {
     const response = await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        "content-type": "application/x-www-form-urlencoded",
+        ...(cookieHeader ? { cookie: cookieHeader } : {}),
         ...headers,
       },
       body: formBody || null,
@@ -48,12 +48,12 @@ export async function http_post_form(args, context) {
 
     context[setName] = text;
     context[setName + "_meta"] = {
-      HTTP_STATUS: response.status,
-      HTTP_ERROR: response.ok ? null : `HTTP error ${response.status}`,
+      http_status: response.status,
+      http_error: response.ok ? null : `HTTP error ${response.status}`,
     };
 
     let json = {};
-    if ((context.POST_PARSE_JSON ?? true) === true) {
+    if ((context.post_parse_json ?? true) === true) {
       try {
         json = JSON.parse(text);
         context[setName + "_meta"]["json"] = json;
@@ -65,11 +65,11 @@ export async function http_post_form(args, context) {
     return 0;
   } catch (err) {
     context[setName] = {
-      HTTP_RESPONSE: "",
-      HTTP_STATUS: "",
-      HTTP_ERROR: err.message,
+      http_response: "",
+      http_status: "",
+      http_error: err.message,
     };
-    context[setName + "_error"] = { HTTP_ERROR: err.message };
+    context[setName + "_error"] = { http_error: err.message };
     return -1;
   }
 }

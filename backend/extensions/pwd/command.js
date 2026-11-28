@@ -13,7 +13,7 @@ export function nyno_pwd(args, context) {
     const setName = context?.set_context ?? "prev";
 
     context[setName + "_error"] = {
-      errorMessage: err.message || "Failed to get current directory",
+      error_message: err.message || "Failed to get current directory",
     };
 
     return -1;

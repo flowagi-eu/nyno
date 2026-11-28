@@ -1,12 +1,12 @@
 // extensions/nyno-copy-context/command.js
 
-export async function nyno_copy_context(args, context) {
+export async function context_copy(args, context) {
   try {
     const key = args?.[0];
     const value = args?.[1];
 
     if (!key) {
-      context["copy_context_error"] = { errorMessage: "Missing key in args[0]" };
+      context["copy_context_error"] = { error_message: "Missing key in args[0]" };
       return [-1, context];
     }
 
@@ -15,7 +15,7 @@ export async function nyno_copy_context(args, context) {
 
     return [0, context];
   } catch (err) {
-    context["copy_context_error"] = { errorMessage: err.message };
+    context["copy_context_error"] = { error_message: err.message };
     return [-1, context];
   }
 }

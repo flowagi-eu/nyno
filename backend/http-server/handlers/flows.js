@@ -1,5 +1,4 @@
 export async function flows(ctx, req) {
-  console.log('POST flows req.body', req.body)
   const { workflow, context } = req.body;
 
   try {

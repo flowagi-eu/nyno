@@ -60,8 +60,8 @@ export async function main(
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${apiKey}`,
-                'Content-Type': 'application/json',
+                'authorization': `Bearer ${apiKey}`,
+                'content-type': 'application/json',
             },
             body: JSON.stringify({
                 model: model,
@@ -71,8 +71,8 @@ export async function main(
         });
 
 
-        const dataRaw: any = await response.text();
-        newContext['dataRaw'] = dataRaw;
+        const dataraw: any = await response.text();
+        newContext['dataraw'] = dataraw;
         
         // ── Critical error: HTTP-level failure (4xx / 5xx) ──
         if (!response.ok) {
@@ -82,7 +82,7 @@ export async function main(
         }
 
 
-        const data = JSON.parse(dataRaw);
+        const data = JSON.parse(dataraw);
 
         // ── Success ──
         newContext[setName] = data.answers;

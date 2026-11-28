@@ -1,6 +1,6 @@
 export function nyno_date(args = [], context = {}) {
   const format = args[0] || 'Y-m-d';
-  const setName = context.set_context ?? 'prev';
+  const setName = context.set ?? 'prev';
 
   let value;
 
@@ -10,10 +10,10 @@ export function nyno_date(args = [], context = {}) {
     const date = new Date();
 
     const values = {
-      Y: date.getFullYear(),
+      y: date.getFullYear(),
       m: String(date.getMonth() + 1).padStart(2, '0'),
       d: String(date.getDate()).padStart(2, '0'),
-      H: String(date.getHours()).padStart(2, '0'),
+      h: String(date.getHours()).padStart(2, '0'),
       i: String(date.getMinutes()).padStart(2, '0'),
       s: String(date.getSeconds()).padStart(2, '0'),
     };

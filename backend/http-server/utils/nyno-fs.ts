@@ -6,7 +6,7 @@ import { createSandboxFs } from '../../sandboxfs.config.ts';
 export async function nyno_write(tenant_id:string, path:string,content: string){
 
   const [,sandboxfs_write] = await createSandboxFs(tenant_id); // for reading the workflows here..
-  return nyno_file_write([path,content], { SYSTEM: {
+  return nyno_file_write([path,content], { system: {
       sandboxfs_write
   }});
 }
@@ -15,7 +15,7 @@ export async function nyno_write(tenant_id:string, path:string,content: string){
 export async function nyno_read(tenant_id:string, path:string){
 
   const [sandboxfs_read,] = await createSandboxFs(tenant_id); // for reading the workflows here..
-  return nyno_file_read([path], { SYSTEM: {
+  return nyno_file_read([path], { system: {
      sandboxfs_read,
   }});
 }
@@ -37,7 +37,7 @@ export async function nyno_existsSync(tenant_id:string, path:string){
 export async function runTaskSync(tenant_id: string, dirs, workflow, context) {
   const [sandboxfs_read,sandboxfs_write] = await createSandboxFs(tenant_id); // for reading the workflows here..
 const customContext = {
-    SYSTEM: {
+    system: {
       sandboxfs_read,
       sandboxfs_write
     }

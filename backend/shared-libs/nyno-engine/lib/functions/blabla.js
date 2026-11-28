@@ -56,6 +56,23 @@ function resolvePath(ctx, path) {
   return current;
 }
 
+/**
+ * Returns true if the value contains nested objects/arrays
+ * (i.e. "multi-level" structure like { workflow: [ { step } ] })
+ * Returns false for strings, numbers, or flat structures of primitives
+ */
+function hasMultiLevelStructure(value) {
+  if (value === null || typeof value !== 'object') return false;
+
+  if (Array.isArray(value)) {
+    // multi-level if any element is itself an object/array
+    return value.some(item => item !== null && typeof item === 'object');
+  }
+
+  // plain object: multi-level if any value is an object/array
+  return Object.values(value).some(v => v !== null && typeof v === 'object');
+}
+
 export function renderArgs(args, ctx, missing) {
   function renderValue(value) {
     // strings
@@ -109,6 +126,8 @@ export function renderArgs(args, ctx, missing) {
   return renderValue(args);
 }
 
+
+
 export function replaceNynoVariables(node, context = {}) {
  const missing = new Set();
 
@@ -117,19 +136,12 @@ export function replaceNynoVariables(node, context = {}) {
 
   // Step-specific context additions
   const nodeContext = node.context || {};
-  //console.log('nodeContext keys',Object.keys(nodeContext));
-  //console.log('full context keys',Object.keys(context));
   const mergedContext = { ...context, ...nodeContext };
-  //console.log('full mergedContext keys',Object.keys(mergedContext));
   for (const k of Object.keys(nodeContext)) {
     if ((context.NYNO_RENDER_VARS ?? true) && !context.__renderedKeys.includes(k)) {
-      //console.log('PATH: renderOnce(k',k);
       context[k] = renderOnce(nodeContext[k], mergedContext);
-      //console.log('PATH VAL',context[k]);
     } else {
-      //console.log('PATH: nodeContext[k]',k);
       context[k] = nodeContext[k]; 
-      //console.log('PATH VAL',context[k]);
     }
   }
 
@@ -141,13 +153,14 @@ export function replaceNynoVariables(node, context = {}) {
   }
 
 
-  // Render args
-  //console.log('full Render args context keys',Object.keys(context));
 
   let args;
   // skip rendering args/missing errors only for subworkflow steps
-  if(node.step == 'subworkflow') { 
-	args = node.args;
+
+const subworkflowBool = node.step === 'subworkflow' && typeof (node.args[0] ?? null) !== "string";
+const swfArgs = node.args;
+  if (node.step === 'subworkflow' && typeof (node.args[0] ?? null) !== "string") {
+	  args = node.args; // skip args rendering if step embeds workflow object instead of string/variable
   } else {
   	args = renderArgs(node.args || [], context, missing);
 }

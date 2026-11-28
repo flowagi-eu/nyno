@@ -7,7 +7,7 @@ export function nyno_markdown_to_html(args, context) {
         const errMsg = "No Markdown content provided in args[0]";
         console.error(errMsg);
         const setName = "set_context" in context ? context["set_context"] : "prev";
-        context[setName + ".error"] = { errorMessage: errMsg };
+        context[setName + ".error"] = { error_message: errMsg };
         return 1;
     }
 
@@ -30,7 +30,7 @@ export function nyno_markdown_to_html(args, context) {
         return 0; // success
     } catch (err) {
         console.error(err);
-        context[setName + ".error"] = { errorMessage: err.message };
+        context[setName + ".error"] = { error_message: err.message };
         return 1; // failure
     }
 }

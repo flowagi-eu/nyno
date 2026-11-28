@@ -30,8 +30,8 @@ async function getClient() {
 export async function loadPython(fnName) {
   return async (args, context) => {
     const client = await getClient();
-    if(context.SYSTEM) {
-      delete context.SYSTEM;
+    if(context.system) {
+      delete context.system;
     }
     console.log('client fnName args', client,fnName,args,context);
     const ret = await client.run(fnName, args, context); // → { status: 'OK', r, c }

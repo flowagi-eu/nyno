@@ -1,4 +1,4 @@
-- step: nyno-mkdir
+- step: mkdir
   args:
     - output/your-new-dir
 

@@ -6,8 +6,8 @@ import fs from 'fs';
 export async function file_list(args, context) {
   const setName = context?.set ?? "prev";
   const input = args?.[0] ?? ".";
-  const readFs = context.SYSTEM.fs_read;
-  const writeFs = context.SYSTEM.fs_write;
+  const readFs = context.system.fs_read;
+  const writeFs = context.system.fs_write;
   return main(setName, input, readFs, writeFs);
 }
 
@@ -24,7 +24,7 @@ export async function main(setName: string, input: string, readFs: object, write
   } catch (err) {
     const newContext = {};
     newContext[setName + "_error"] = {
-      errorMessage: err?.message || "file_list failed",
+      error_message: err?.message || "file_list failed",
     };
 
     return [-1,newContext];

@@ -5,33 +5,33 @@ export async function multiverse_normal(args, context) {
     const prompt = args[0];
 
     // context (required)
-    const MULTIVERSE_API_KEY = context.MULTIVERSE_API_KEY;
-    if (!MULTIVERSE_API_KEY) {
-        return [-1, { error: 'Missing context.MULTIVERSE_API_KEY' }];
+    const multiverse_api_key = context.multiverse_api_key;
+    if (!multiverse_api_key) {
+        return [-1, { error: 'Missing context.multiverse_api_key' }];
     }
 
     // context + defaults
     const set_name = context?.set_context || "prev";
-    const system_prompt = context?.SYSTEM_PROMPT ?? "";
-    const model = context?.MULTIVERSE_MODEL || "quasar-1-2-358b";
+    const system_prompt = context?.system_prompt ?? "";
+    const model = context?.multiverse_model || "quasar-1-2-358b";
 
-    const MULTIVERSE_JSON_MODE =
-        context?.MULTIVERSE_JSON_MODE === true ||
-        context?.MULTIVERSE_JSON_MODE === "true";
+    const multiverse_json_mode =
+        context?.multiverse_json_mode === true ||
+        context?.multiverse_json_mode === "true";
 
-    const MULTIVERSE_TEMPERATURE =
-        context?.MULTIVERSE_TEMPERATURE ?? null;
+    const multiverse_temperature =
+        context?.multiverse_temperature ?? null;
 
     const set_value = context?.set_value ?? '';
 
-    let messages = context?.MULTIVERSE_MESSAGES;
+    let messages = context?.multiverse_messages;
 
     if (typeof messages === "string") {
         try {
             messages = JSON.parse(messages);
         } catch (err) {
             return [-1, {
-                error: `Failed to parse MULTIVERSE_MESSAGES: ${err.message}`
+                error: `Failed to parse multiverse_messages: ${err.message}`
             }];
         }
     }
@@ -43,13 +43,13 @@ export async function multiverse_normal(args, context) {
     return main(
         set_name,
         set_value,
-        MULTIVERSE_API_KEY,
+        multiverse_api_key,
         prompt,
         system_prompt,
         model,
         messages,
-        MULTIVERSE_JSON_MODE,
-        MULTIVERSE_TEMPERATURE
+        multiverse_json_mode,
+        multiverse_temperature
     );
 }
 
@@ -58,18 +58,18 @@ export async function multiverse_normal(args, context) {
 export async function main(
     set_name: string,
     set_value: string,
-    MULTIVERSE_API_KEY: string,
+    multiverse_api_key: string,
     prompt: string,
     system_prompt: string,
     model: string,
     messages: any[],
-    MULTIVERSE_JSON_MODE: boolean,
-    MULTIVERSE_TEMPERATURE = null,
+    multiverse_json_mode: boolean,
+    multiverse_temperature = null,
 ) {
 
-    if (MULTIVERSE_TEMPERATURE !== null) {
+    if (multiverse_temperature !== null) {
         validateNumberBetween(
-            { MULTIVERSE_TEMPERATURE },
+            { multiverse_temperature },
             0,
             2
         );
@@ -78,7 +78,7 @@ export async function main(
     const newContext = {};
 
     // Explicitly preserve the model name
-    newContext.MULTIVERSE_MODEL = model;
+    newContext.multiverse_model = model;
 
     const error_key = `${set_name}_error`;
     const error_meta_key = `error_meta`;
@@ -108,12 +108,12 @@ export async function main(
     };
 
     // Optional temperature
-    if (MULTIVERSE_TEMPERATURE !== null) {
-        payload.temperature = MULTIVERSE_TEMPERATURE;
+    if (multiverse_temperature !== null) {
+        payload.temperature = multiverse_temperature;
     }
 
     // Optional JSON response mode
-    if (MULTIVERSE_JSON_MODE) {
+    if (multiverse_json_mode) {
         payload.response_format = {
             type: "json_object"
         };
@@ -123,8 +123,8 @@ export async function main(
         const response = await fetch(endpoint, {
             method: "POST",
             headers: {
-                "Authorization": `Bearer ${MULTIVERSE_API_KEY}`,
-                "Content-Type": "application/json"
+                "authorization": `Bearer ${multiverse_api_key}`,
+                "content-type": "application/json"
             },
             body: JSON.stringify(payload)
         });
@@ -153,7 +153,7 @@ export async function main(
         if (set_value === "MESSAGES") {
             newContext[set_name] = messages;
         } else {
-            if (MULTIVERSE_JSON_MODE) {
+            if (multiverse_json_mode) {
                 try {
                     newContext[set_name] = JSON.parse(lastMessage);
                 } catch (err) {

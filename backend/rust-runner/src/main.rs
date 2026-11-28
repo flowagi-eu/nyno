@@ -492,14 +492,16 @@ let default_ext_dirs = vec![
     cwd.join("my-extensions"),
 ];
 
-let ext_dirs: Vec<PathBuf> = match env::var("NYNO_CORE_PLUGINS_DIRS") {
-    Ok(value) => serde_json::from_str::<Vec<String>>(&value)
-        .unwrap_or_default()
-        .into_iter()
+let ext_dirs: Vec<PathBuf> = match env::var("NYNO_EXTENSION_DIRS") {
+    Ok(value) => value
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
         .map(PathBuf::from)
         .collect(),
     Err(_) => default_ext_dirs,
 };
+
 
 
     println!("[Runner] Extension directories: {:?}", ext_dirs);

@@ -1,6 +1,6 @@
-- step: nyno-file-write
+- step: file-write
   args:
     - /output/file.md
     - '${prev}' # previous data
   context:
-    set_context: "last_write"
+    set: "last_write"

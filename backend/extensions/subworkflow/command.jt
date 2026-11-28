@@ -10,7 +10,6 @@ export async function runSubworkflow(workflow,context){
     return result;
 }
 export async function startTask(workflow,context){
-  console.log('startTask', JSON.stringify({workflow,context}));
     const req = { body: { workflow,context} }; 
     const ctx = await createCtx({headers: {authorization: process.env.SECRET_NYNO_API_KEY}});
     const taskInfo = await flows (ctx,req); // [200, {taskId}]
@@ -35,22 +34,25 @@ export async function pollTask(taskId, maxAttempts = 1000) {
             await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
         }
     }
+    
 
     throw new Error(`Task ${taskId} still pending after ${maxAttempts} attempts (${maxAttempts * POLL_INTERVAL_MS}ms)`);
 }
 
 
 export async function subworkflow(args = [], context = {}) {
-
   const subworkflowObj = args[0];
   const concurrency = context.concurrency ?? 4;
-    const subworkflowContext = context.sub_context ?? {};
-    const items = context.for_each ?? [];
-    const setName = context.set ?? 'prev'; // setName with default 'prev' is also required
+  const subworkflowContext = context.sub_context ?? {};
+  const setName = context.set ?? 'prev';
 
-  const res = await main(setName,subworkflowContext,items, concurrency, subworkflowObj);
-    return res;
+  // If for_each is not supplied (or empty), run once with the current item as [item]
+  const items = (context.for_each && context.for_each.length > 0)
+    ? context.for_each
+    : [context.prev ?? context];   // <-- single item: current prev, or whole context
 
+  const res = await main(setName, subworkflowContext, items, concurrency, subworkflowObj);
+  return res;
 }
 
 @CheckAtRuntime
@@ -77,11 +79,15 @@ async function main(
         return;
       }
 
-      const [code, result] = await subworkflowItem(
+      const [, result] = await subworkflowItem(
         items[index],
         subworkflowObj,
         subworkflowContext
       );
+      const codeBool = result?.result?.result?.status == 'ok';
+      let code;
+      if(codeBool) code = 0;
+      else code = 1; // error
 
       results[index] = {
         index,
@@ -120,10 +126,10 @@ async function subworkflowItem(
     
      // add context from sub
     for(const key of Object.keys(subworkflowContext)){
-      subworkflowObj.context[key] = subworkflowContext[key];
+      subworkflowObj.context[key] = JSON.parse(JSON.stringify(subworkflowContext[key])); // stores copy, prevent circular
     }
 
-    subworkflowObj.context['prev'] = item;
+    subworkflowObj.context['prev'] = JSON.parse(JSON.stringify(item)); // prevent circular
 
     const result = await executeSubworkflow(
       subworkflowObj,

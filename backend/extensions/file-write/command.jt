@@ -2,7 +2,7 @@
 // glue function
 export async function file_write(args, context) {
 
-  const writeFs = context.SYSTEM.fs_write;
+  const writeFs = context.system.fs_write;
 
   // Determine dynamic output key
   const setName = context.set_context ?? "prev";

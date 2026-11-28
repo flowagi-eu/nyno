@@ -1,4 +1,4 @@
-- step: nyno-http-post
+- step: http-post
   args:
     - ${URL}
     - ${POST_DATA}

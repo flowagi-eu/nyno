@@ -1,3 +1,3 @@
-- step: nyno-if-isset
+- step: if-isset
   args:
     - MESSAGES # key to check

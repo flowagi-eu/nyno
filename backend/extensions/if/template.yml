@@ -1,4 +1,4 @@
-- step: nyno-if
+- step: if
   args:
     - ${prev}
     - equals

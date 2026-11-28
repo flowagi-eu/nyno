@@ -9,21 +9,21 @@ function formatDate(date: Date, format: string): string {
     const daysFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
     const tokens: Record<string, () => string | number> = {
-        'Y': () => date.getFullYear(),
+        'y': () => date.getFullYear(),
         'y': () => String(date.getFullYear()).slice(-2),
         'm': () => pad(date.getMonth() + 1),
         'n': () => date.getMonth() + 1,
         'd': () => pad(date.getDate()),
         'j': () => date.getDate(),
-        'H': () => pad(date.getHours()),
-        'G': () => date.getHours(),
+        'h': () => pad(date.getHours()),
+        'g': () => date.getHours(),
         'i': () => pad(date.getMinutes()),
         's': () => pad(date.getSeconds()),
-        'F': () => monthsFull[date.getMonth()],
-        'M': () => monthsShort[date.getMonth()],
+        'f': () => monthsFull[date.getMonth()],
+        'm': () => monthsShort[date.getMonth()],
         'a': () => date.getHours() < 12 ? 'am' : 'pm',
-        'A': () => date.getHours() < 12 ? 'AM' : 'PM',
-        'D': () => daysShort[date.getDay()],
+        'a': () => date.getHours() < 12 ? 'AM' : 'PM',
+        'd': () => daysShort[date.getDay()],
         'l': () => daysFull[date.getDay()],
     };
 
@@ -44,8 +44,8 @@ function formatDate(date: Date, format: string): string {
 
 export function nyno_time(args: any, context: any) {
     let setName = context['set_context'] ?? 'prev';
-    // If FORMAT is not defined, the value is 'timestamp'
-    let format = context['FORMAT'] ?? 'timestamp';
+    // If format is not defined, the value is 'timestamp'
+    let format = context['format'] ?? 'timestamp';
     
     return main(setName, format);
 }

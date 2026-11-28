@@ -60,36 +60,57 @@ kill_tree() {
 # svc_stop <unit> — stop a previously started devserver
 svc_stop() {
     local unit="$1"
+
     if [ "$HAS_SYSTEMD" = "1" ]; then
-        systemctl --user stop "$unit" || true
+        echo "[DEVSERVER] stopping systemd unit: $unit"
+
+        systemctl --user stop "$unit" 2>/dev/null || true
+
+        # Wait until the unit is fully stopped
+        for _ in $(seq 1 25); do
+            state="$(systemctl --user show "$unit" \
+                -p ActiveState --value 2>/dev/null || true)"
+
+            [[ "$state" == "inactive" || -z "$state" ]] && break
+            sleep 0.2
+        done
+
+        # Remove failed/loaded transient unit state
+        systemctl --user reset-failed "$unit" 2>/dev/null || true
+
         return
     fi
-    # no systemd: kill the process we started earlier (pid in $PID_FILE)
+
     if [ -f "$PID_FILE" ]; then
         local old_pid
         old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+
         if [ -n "${old_pid:-}" ] && kill -0 "$old_pid" 2>/dev/null; then
             echo "[DEVSERVER] stopping previous runner (pid $old_pid)"
+
             kill_tree TERM "$old_pid"
+
             for _ in $(seq 1 25); do
                 kill -0 "$old_pid" 2>/dev/null || break
                 sleep 0.2
             done
+
             if kill -0 "$old_pid" 2>/dev/null; then
                 kill_tree KILL "$old_pid"
             fi
         fi
+
         rm -f "$PID_FILE"
     fi
 }
-
 # svc_run <unit> <cmd...> — start devserver via systemd-run, or directly
 svc_run() {
     local unit="$1"; shift
     if [ "$HAS_SYSTEMD" = "1" ]; then
-        systemd-run --user \
-            --unit="$unit" \
-            --pty \
+systemd-run --user \
+    --collect \
+    --unit="$unit" \
+    --pty \
             --working-directory="$ROOT" \
             --setenv="PATH=$PATH" \
             --setenv="HOME=$HOME" \

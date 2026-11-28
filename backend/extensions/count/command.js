@@ -1,8 +1,8 @@
 // extensions/list-counter/command.js
 
 
-export function nyno_count(args, context) {
-  const setName = context.set_context || "prev";
+export function count(args, context) {
+  const setName = context.set || "prev";
 
   try {
     const items = args && args.length > 0 ? args[0] : [];
@@ -17,7 +17,7 @@ export function nyno_count(args, context) {
 
   } catch (e) {
     context[setName + ".error"] = {
-      errorMessage: e.message || String(e)
+      error_message: e.message || String(e)
     };
     return 1;
   }

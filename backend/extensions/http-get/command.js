@@ -9,7 +9,7 @@ export async function http_get(args, context) {
   else setName = 'prev';
 
   if (!url) {
-    context[setName + '.error'] = {"usageError": "No URL provided" };
+    context[setName + '.error'] = {"usageerror": "No URL provided" };
     return [output,context];
   }
 
@@ -20,15 +20,15 @@ export async function http_get(args, context) {
     const text = await response.text();
 
     let HTTP_RESPONSE = text;
-    let HTTP_STATUS = response.status;
-    let HTTP_ERROR = response.ok ? null : `HTTP error ${response.status}`;
+    let http_status = response.status;
+    let http_error = response.ok ? null : `HTTP error ${response.status}`;
     context[setName] = HTTP_RESPONSE;
-    context[setName + "_meta"] = { HTTP_STATUS};
+    context[setName + "_meta"] = { http_status};
 
 
     // _meta: try to parse response as json, default false
     let json = {};
-    if((context.GET_PARSE_JSON ?? true) === true) {
+    if((context.get_parse_json ?? true) === true) {
       try {
         json = JSON.parse(text);
          context[setName + "_meta"]['json'] = json;
@@ -38,14 +38,14 @@ export async function http_get(args, context) {
     }
 
 
-    if(HTTP_ERROR){
-	    context[setName + _meta]['HTTP_ERROR'] = HTTP_ERROR;
+    if(http_error){
+	    context[setName + _meta]['http_error'] = http_error;
     }
 
     output = response.ok ? 0 : 1; // 0 = success, 1 = failure
   } catch (err) {
-    let HTTP_ERROR = err.message;
-    context[setName + '.error'] = {HTTP_ERROR};
+    let http_error = err.message;
+    context[setName + '.error'] = {http_error};
     output = 1;
   }
 

@@ -69,11 +69,14 @@ DEFAULT_EXTS = [
     os.path.abspath("my-extensions"),
 ]
 
-env_exts = os.environ.get("NYNO_CORE_PLUGINS_DIRS")
+env_exts = os.environ.get("NYNO_EXTENSION_DIRS")
 if env_exts:
-    EXTENSIONS_DIRS = [os.path.abspath(p) for p in json.loads(env_exts)]
+    EXTENSIONS_DIRS = [
+        os.path.abspath(p.strip()) for p in env_exts.split(",") if p.strip()
+    ]
 else:
     EXTENSIONS_DIRS = DEFAULT_EXTS
+
 
 for d in EXTENSIONS_DIRS:
     load_extensions(d)

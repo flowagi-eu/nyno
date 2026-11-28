@@ -1,14 +1,14 @@
 // extensions/nyno-copy-context/command.js
 import { renderOnce } from './index.js';
 
-export async function nyno_render_context(args, context) {
+export async function context_render(args, context) {
   const newContext = {};
   try {
     let setName = context.set_context ?? 'prev';
     const key = args?.[0];
 
     if (!key) {
-      newContext["copy_context_error"] = { errorMessage: "Missing key in args[0]" };
+      newContext["copy_context_error"] = { error_message: "Missing key in args[0]" };
       return [-1, context];
     }
 
@@ -18,7 +18,7 @@ export async function nyno_render_context(args, context) {
     newContext[setName] = renderOnce(valueToReplace, context);
     return [0, newContext];
   } catch (err) {
-    newContext["copy_context_error"] = { errorMessage: err.message };
+    newContext["copy_context_error"] = { error_message: err.message };
     return [-1, newContext];
   }
 }

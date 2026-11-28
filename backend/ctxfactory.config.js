@@ -23,7 +23,6 @@ export async function createCtx(req, requireAuth = true) {
   const headers = req.headers ?? {};
   const authHeader = req.headers['authorization'] ?? '';
   const secret = process.env.SECRET_NYNO_API_KEY ?? '';
-  console.log(JSON.stringify({headers, authHeader,secret}));
 
   if (secret && authHeader === secret) {
     return { ...ctx, auth: true };
