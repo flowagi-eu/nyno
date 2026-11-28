@@ -136,7 +136,7 @@ async function executeNode({
 
       c: {
         ...context,
-        LAST_STEP: 'nyno-parallel',
+        last_step: 'nyno-parallel',
       },
 
       argsRep: [],
@@ -147,7 +147,7 @@ async function executeNode({
 
         c: {
           ...context,
-          LAST_STEP: 'nyno-parallel',
+          last_step: 'nyno-parallel',
         },
       },
 
@@ -264,9 +264,9 @@ try {
 
 
   /*
-   * Store LAST_R.
+   * Store last_r.
    */
-  deltaResult.c.LAST_R =
+  deltaResult.c.last_r =
     deltaResult.r;
 
 
@@ -486,8 +486,8 @@ function recordExecution({
   /*
    * Clean temporary context value.
    */
-  if ('LAST_STEP' in contextBefore) {
-    delete contextBefore.LAST_STEP;
+  if ('last_step' in contextBefore) {
+    delete contextBefore.last_step;
   }
 
   /*
@@ -1238,7 +1238,7 @@ if (
     ) => [
       0,
       {
-        LAST_STEP:
+        last_step:
           'nyno-echo',
 
         prev:
@@ -1254,7 +1254,7 @@ if (
     ) => [
       0,
       {
-        LAST_STEP:
+        last_step:
           'nyno-echo',
 
         prev:
@@ -1270,7 +1270,7 @@ if (
     ) => [
       0,
       {
-        LAST_STEP:
+        last_step:
           'nyno-wait',
 
         prev:

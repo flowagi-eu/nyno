@@ -51,6 +51,20 @@ export NODE_TLS_REJECT_UNAUTHORIZED=0
 
 echo "[DEVSERVER] Starting processes..."
 
+# max memory available, by default use 60%
+
+if [ -n "${NYNO_MAX_MEMORY:-}" ]; then
+  MAX_MEMORY_MB="$NYNO_MAX_MEMORY"
+else
+  MAX_MEMORY_MB=$(free -m | awk '/^Mem:/ {printf "%d", $2 * 0.6}')
+fi
+
+
+export NODE_OPTIONS="--max-old-space-size=$MAX_MEMORY_MB ${NODE_OPTIONS:-}"
+
+echo "Node.js memory limit: ${MAX_MEMORY_MB} MB"
+
+
 jt dev-server.js &
 CHILD_PIDS+=("$!")
 

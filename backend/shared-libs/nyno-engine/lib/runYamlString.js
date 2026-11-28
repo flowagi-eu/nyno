@@ -62,7 +62,7 @@ const steps = Array.from(new Set(Object.values(flattenedObj.steps).filter(v => t
 	try { 
 	
 
-        context['LAST_STEP'] = step; // special context
+        context['last_step'] = step; // special context
           // Normal agentless runner step
         const res = await processJob(FUNCTIONS,step, args,context);
 

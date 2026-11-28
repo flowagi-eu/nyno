@@ -1,18 +1,63 @@
-import { randomUUID } from "crypto";
 
-export function getTasksByTenant(tenantId) {
-  return Array.from(tasks.entries())
-    .filter(([, task]) => task.tenantId === tenantId)
-    .map(([taskId, task]) => ({
-      taskId,
-      ...task,
-    }));
+import { randomUUID } from "crypto";
+import v8 from "node:v8";
+
+const maxHeapMB = v8.getHeapStatistics().heap_size_limit / 1024 / 1024;
+const maxConcurrentProcesses = Math.max(
+  1,
+  Math.floor(Number(process.env.NYNO_CONCURRENT_PROCESS ?? 6))
+);
+
+const thresholdMB = maxHeapMB * (Number(process.env.NYNO_TASK_MEMORY_THRESHOLD ?? 0.6));
+
+const threshold = Number(process.env.NYNO_SYSTEM_MEMORY_THRESHOLD ?? 0.6);
+
+console.log(`Concurrency Limit: ${maxConcurrentProcesses}`);
+console.log(`V8 max heap: ${Math.round(maxHeapMB)} MB`);
+console.log(`Task admission threshold: ${Math.round(thresholdMB)} MB`);
+
+
+// Dynamically reduce concurrency based on free system memory.
+function getSystemConcurrencyLimit() {
+  const totalMemory = os.totalmem();
+  const freeMemory = os.freemem();
+
+  const freeRatio = freeMemory / totalMemory;
+
+  if (freeRatio >= 0.6) return maxConcurrentProcesses;
+  if (freeRatio >= 0.5) return Math.max(2, maxConcurrentProcesses - 1);
+  if (freeRatio >= 0.4) return Math.max(2, maxConcurrentProcesses - 2);
+  if (freeRatio >= 0.3) return Math.max(2, maxConcurrentProcesses - 3);
+  return 2;
 }
 
-// Simple protection against more than n (6) concurrent workflows
+function canAcceptTask() {
+  const { used_heap_size } = v8.getHeapStatistics();
+  return used_heap_size < thresholdMB * 1024 * 1024;
+}
+
+import os from "node:os";
+
+function canAcceptSystemTask() {
+  const totalMemory = os.totalmem();
+  const freeMemory = os.freemem();
+const threshold = Number(process.env.NYNO_SYSTEM_MEMORY_THRESHOLD ?? 0.6);
+
+  return freeMemory > threshold;
+}
+
+
+console.log(`System total memory: ${Math.round(os.totalmem() / 1024 / 1024)} MB`);
+console.log(`System memory threshold: ${Math.round(os.totalmem() * threshold / 1024 / 1024)} MB`);
+
+
+
+// Simple protection against more than 6 concurrent workflows
 const activeTasksPerTenant = new Map();
+
 function releaseTenantTask(tenantId) {
   const active = activeTasksPerTenant.get(tenantId) || 0;
+
   if (active <= 1) {
     activeTasksPerTenant.delete(tenantId);
   } else {
@@ -28,19 +73,45 @@ function releaseTenantTask(tenantId) {
 export function createTaskManager({ runTaskFn }) {
   const tasks = new Map();
 
-  function createTask(input, ctx, afterFn=null) {
+  // Automatically delete completed/failed tasks after 20 seconds
+  const TASK_TTL = 20 * 1000;
 
+  const cleanupInterval = setInterval(() => {
+    const now = Date.now();
 
+    for (const [taskId, task] of tasks.entries()) {
+      if (
+        task.status !== "pending" &&
+        now - task.createdAt >= TASK_TTL
+      ) {
+        tasks.delete(taskId);
+      }
+    }
+  }, 5000);
+
+  cleanupInterval.unref();
+
+  function createTask(input, ctx, afterFn = null) {
     const tenantId = ctx.tenant_id;
 
-    const active = activeTasksPerTenant.get(tenantId) || 0;
-
-    if (active >= 6) {
-      throw new Error("Tenant task limit reached");
+    if (!canAcceptTask()) {
+      throw new Error("Memory threshold (v8) exceeded");
     }
 
-    activeTasksPerTenant.set(tenantId, active + 1);
+    if(!canAcceptSystemTask()) {
+      throw new Error("Memory threshold (system) exceeded");
+    }
 
+
+const active = activeTasksPerTenant.get(tenantId) || 0;
+    const concurrencyLimit = getSystemConcurrencyLimit();
+
+    if (active >= concurrencyLimit) {
+      throw new Error(`Tenant task limit reached (${concurrencyLimit})`);
+    }
+
+
+    activeTasksPerTenant.set(tenantId, active + 1);
 
     const taskId = randomUUID();
 
@@ -56,24 +127,34 @@ export function createTaskManager({ runTaskFn }) {
     Promise.resolve(runTaskFn(taskId, input, ctx))
       .then((result) => {
         lastTask = {
+          tenantId,
           status: "done",
           result,
           createdAt: Date.now(),
         };
+
         tasks.set(taskId, lastTask);
       })
       .catch((err) => {
-        lastTask =  {
+        lastTask = {
+          tenantId,
           status: "error",
           result: err?.message || "unknown error",
           errStr: String(err),
           createdAt: Date.now(),
         };
+
         tasks.set(taskId, lastTask);
-      }).finally(async() => {
-	if(afterFn) await afterFn(lastTask);
-      releaseTenantTask(tenantId);
-    });
+      })
+      .finally(async () => {
+        try {
+          if (afterFn) await afterFn(lastTask);
+        } catch (err) {
+          console.error("Task afterFn failed:", err);
+        } finally {
+          releaseTenantTask(tenantId);
+        }
+      });
 
     return taskId;
   }
@@ -87,6 +168,15 @@ export function createTaskManager({ runTaskFn }) {
       taskId,
       ...t,
     }));
+  }
+
+  function getTasksByTenant(tenantId) {
+    return Array.from(tasks.entries())
+      .filter(([, task]) => task.tenantId === tenantId)
+      .map(([taskId, task]) => ({
+        taskId,
+        ...task,
+      }));
   }
 
   function deleteTask(taskId) {
@@ -144,6 +234,7 @@ function assert(condition, message) {
  * =========================
  * MOCK TEST (RUN DIRECTLY)
  * =========================
+ *
 const isDirectRun =
   import.meta.url === `file://${process.argv[1]}` ||
   import.meta.url === Bun.main;
@@ -167,20 +258,14 @@ if (isDirectRun) {
     },
   });
 
-  // =========================
-  // TEST 1: CREATE TASK
-  // =========================
   const taskId = manager.createTask("hello world", {
-    tenant: "test",
+    tenant_id: "test",
   });
 
   console.log("📌 task created:", taskId);
 
   assert(typeof taskId === "string", "taskId must be string");
 
-  // =========================
-  // TEST 2: POLLING LOOP
-  // =========================
   const interval = setInterval(() => {
     const task = manager.getTask(taskId);
 
@@ -193,9 +278,6 @@ if (isDirectRun) {
       "invalid status"
     );
 
-    // =========================
-    // FINAL CHECK
-    // =========================
     if (task.status === "done") {
       console.log("✅ task completed");
 
@@ -211,8 +293,10 @@ if (isDirectRun) {
     }
 
     if (task.status === "error") {
+      clearInterval(interval);
       throw new Error("Task failed unexpectedly");
     }
   }, 200);
 }
- */
+*/
+

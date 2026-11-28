@@ -29,8 +29,10 @@ export async function mistral_normal(args, context) {
     }
 
     if (!Array.isArray(messages)) messages = [];
+    
+    const endpoint = context.mistral_endpoint ?? "https://api.eu.mistral.ai/v1/chat/completions";
 
-    return main(set_name, set_value, MISTRAL_API_KEY, prompt, reasoning_effort, system_prompt, model, messages,MISTRAL_JSON_MODE,MISTRAL_TEMPERATURE,MISTRAL_K);
+    return main(set_name, set_value, MISTRAL_API_KEY, prompt, reasoning_effort, system_prompt, model, messages,MISTRAL_JSON_MODE,MISTRAL_TEMPERATURE,MISTRAL_K,endpoint);
 }
 
 @CheckAtRuntime
@@ -46,6 +48,7 @@ export async function main(
     MISTRAL_JSON_MODE: boolean,
     MISTRAL_TEMPERATURE=null,
     MISTRAL_K=null,
+	endpoint: string,
 ) {
 
   if(MISTRAL_TEMPERATURE !== null) {
@@ -66,9 +69,8 @@ export async function main(
     const error_meta_key = `error_meta`; 
     newContext[error_meta_key] = {};
 
-    const endpoint = "https://api.eu.mistral.ai/v1/chat/completions";
 
-    newContext.LAST_URL = endpoint;
+    newContext.last_url = endpoint;
 
 
     if (messages.length === 0 && system_prompt.length !== 0) {
