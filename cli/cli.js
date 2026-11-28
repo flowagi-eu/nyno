@@ -7,7 +7,7 @@ if(!process.argv[2]) {
 }
 
 const BASE = process.env.NYNO_BASE ?? 'http://0.0.0.0:9099';
-const AUTH = process.env.NYNO_SECRET_API_KEY ?? 'changeme';
+const AUTH = process.env.NYNO_SECRET_API_KEY ?? 'change_me';
 const WORKFLOW_FILE = process.argv[2];
 const POLL_MS = 150;
 const MAX_POLLS = 4000; // ~10 minutes at 150ms
