@@ -11,7 +11,7 @@ IMAGE_NAME="flowagi/nyno:latest"
 # --- Ensure docker.env exists (create empty if missing) ---
 if [ ! -f docker.env ]; then
     echo "docker.env not found — creating empty file."
-    touch docker.env
+    cp default/docker.env docker.env
 fi
 
 # --- Run the container ---
