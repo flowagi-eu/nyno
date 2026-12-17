@@ -15,7 +15,7 @@ python3 big-python-script-or-project.py
 #### After Nyno:
 
 ```bash
-nyno10 your-workflow.yml 
+nyno11 your-workflow.yml 
 # 3 specific YAML workflow steps 
 # + clean output shape
 ```
