@@ -44,7 +44,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 RUN rustc --version && cargo --version
 
 # --- Node.js + npm ---
-ENV NODE_VERSION=26.13.1
+ENV NODE_VERSION=26.15.1
 
 RUN curl -fL \
     "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
