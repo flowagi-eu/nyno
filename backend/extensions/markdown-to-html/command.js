@@ -6,13 +6,13 @@ export function nyno_markdown_to_html(args, context) {
     if (!input) {
         const errMsg = "No Markdown content provided in args[0]";
         console.error(errMsg);
-        const setName = "set_context" in context ? context["set_context"] : "prev";
+        const setName = "set" in context ? context["set"] : "prev";
         context[setName + ".error"] = { error_message: errMsg };
         return 1;
     }
 
     const md = new MarkdownIt();
-    const setName = "set_context" in context ? context["set_context"] : "prev";
+    const setName = "set" in context ? context["set"] : "prev";
 
     try {
         if (Array.isArray(input)) {

@@ -2,7 +2,7 @@
 
 export function nyno_pwd(args, context) {
   try {
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
 
     const cwd = process.cwd();
 
@@ -10,7 +10,7 @@ export function nyno_pwd(args, context) {
 
     return 0;
   } catch (err) {
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
 
     context[setName + "_error"] = {
       error_message: err.message || "Failed to get current directory",

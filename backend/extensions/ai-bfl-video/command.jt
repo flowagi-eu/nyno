@@ -1,0 +1,434 @@
+import { writeFile, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+
+// ---------------------------------------------------------------------------
+// Wrapper
+//
+// args[0] = output path
+// args[1] = request body object (defaults to the example below if omitted)
+//           {
+//             "prompt": "...",
+//             "references": [ {"type":"image","url":"..."}, ... ],
+//             "aspect_ratio": "16:9",
+//             "duration": 6
+//           }
+//
+// All optional settings are read from context (api_key, set, endpoint).
+// ---------------------------------------------------------------------------
+
+export function ai_bfl_video(args: any, context: any): Promise<[number, any]> {
+
+    const model = 'flux-3.1-video';
+    const outputPath: string = args[0] ?? "";
+
+    // Default payload if args[1] is not provided
+    const defaultPayload = {
+        "prompt": "The wooden fox traveler from image 1 walks across the sunlit harbor pier from image 2, warm light reflecting on the water. Slow tracking shot; use audio 1 as the score.",
+        "references": [
+            { "type": "image", "url": "https://cdn.sanity.io/images/2gpum2i6/production/36440e8bd0942d2b3c0eca0129e0a5ef90eca8f9-1455x1081.png" },
+            { "type": "image", "url": "https://cdn.sanity.io/images/2gpum2i6/production/55a360867b5624514aaa82e4607c522ed615345b-1360x768.png" },
+            { "type": "audio", "url": "https://cdn.sanity.io/files/2gpum2i6/production/e1af888c1c430fb3ca558b87917a405cdc555759.mp3" }
+        ],
+        "aspect_ratio": "16:9",
+        "duration": 6
+    };
+
+    const payload: any = args[1] ?? defaultPayload;
+
+    const prompt: string = payload.prompt ?? "";
+
+    let references: any[] = [];
+    if (Array.isArray(payload.references)) {
+        references = payload.references;
+    } else if (payload.references && typeof payload.references === "object") {
+        references = [payload.references];
+    }
+
+    const aspectRatio: string = payload.aspect_ratio ?? "16:9";
+    const duration: number = payload.duration != null ? Number(payload.duration) : 6;
+
+    const apiKey: string = context.api_key ?? "";
+    const setName: string = context["set"] || "prev";
+
+    const pollInterval: number = Number(process.env.BFL_POLL_INTERVAL || 333);
+    const timeout: number = Number(process.env.BFL_TIMEOUT || 300000);
+    const endpoint = context.endpoint ?? 'https://api.bfl.ai/v1';
+
+    return main(
+        endpoint,
+        model,
+        outputPath,
+        prompt,
+        references,
+        aspectRatio,
+        duration,
+        apiKey,
+        setName,
+        pollInterval,
+        timeout,
+        context // FIX: pass context through so log() can reach the stream fn
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Core
+// ---------------------------------------------------------------------------
+
+@CheckAtRuntime
+export async function main(
+    endpoint: string,
+    model: string,
+    outputPath: string,
+    prompt: string,
+    references: any[],
+    aspectRatio: string,
+    duration: number,
+    apiKey: string,
+    setName: string,
+    pollInterval: number,
+    timeout: number,
+    context?: any // FIX: was referenced but never in scope -> ReferenceError
+): Promise<[number, any]> {
+
+    let elapsedPolling: number | undefined;
+    const newContext: any = {};
+
+    newContext.model = model;
+    const startTime = Date.now();
+    const deadline = startTime + timeout;
+
+    // -----------------------------------------------------------------------
+    // Debug logger
+    // -----------------------------------------------------------------------
+    const safeStringify = (value: any): string => {
+        try {
+            return JSON.stringify(value);
+        } catch {
+            return String(value);
+        }
+    };
+
+    const log = async (message: string, data?: any): Promise<void> => {
+        const timestamp = new Date().toISOString();
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+
+        // FIX: old code was `...${message} ` + data !== undefined ? data : ""
+        // which parsed as (string + data) !== undefined ? data : ""
+        // so `text` was just `data` (or undefined). Build the suffix properly:
+        const suffix =
+            data === undefined
+                ? ""
+                : ` ${typeof data === "string" ? data : safeStringify(data)}`;
+
+        const line_log = [Date.now(), "info", `[BFL ${timestamp}] [+${elapsed}s] ${message}${suffix}`];
+
+        const streamFn = context?.system.stream_fn;
+        if (typeof streamFn === "function") {
+            try {
+                await streamFn(context.system?.stream_id, line_log);
+                return;
+            } catch {
+                // fall back to console so a broken stream fn can't kill the run
+            }
+        } else {
+            console.log(JSON.stringify(line_log));
+        }
+    };
+
+    // -----------------------------------------------------------------------
+    // Error handler
+    // FIX: must be async — it awaits log()
+    // -----------------------------------------------------------------------
+    const fail = async (
+        message: string,
+        status: number = -1
+    ): Promise<[number, any]> => {
+        await log(`ERROR: ${message}`);
+
+        newContext[setName] = {
+            error: true,
+            status,
+            message,
+            output_path: outputPath,
+            video: null,
+        };
+
+        return [-1, newContext];
+    };
+
+    // FIX: every log() is awaited so lines arrive in order and complete
+    // before the function returns.
+    await log("Starting video operation");
+    await log("Model:", model);
+    await log("Output path:", outputPath);
+    await log("Prompt:", prompt);
+    await log("References count:", references.length);
+    await log("Aspect ratio:", aspectRatio);
+    await log("Duration:", duration);
+    await log("Timeout:", `${timeout / 1000}s`);
+    await log("Poll interval:", `${pollInterval}ms`);
+
+    // -----------------------------------------------------------------------
+    // Validate inputs
+    // -----------------------------------------------------------------------
+    if (!outputPath || !outputPath.trim()) {
+        return await fail("Missing output path");
+    }
+
+    if (!prompt || !prompt.trim()) {
+        return await fail("Missing prompt");
+    }
+
+    if (!apiKey || !apiKey.trim()) {
+        return await fail("Missing BFL API key");
+    }
+
+    if (!Array.isArray(references)) {
+        return await fail("References must be an array");
+    }
+
+    if (references.length > 10) {
+        return await fail("Maximum 10 references allowed");
+    }
+
+    if (references.some(ref =>
+        typeof ref !== "object" ||
+        ref === null ||
+        typeof ref.type !== "string" ||
+        typeof ref.url !== "string" ||
+        !ref.url.trim()
+    )) {
+        return await fail("Invalid reference format: each item must have 'type' and 'url'");
+    }
+
+    if (!Number.isFinite(duration) || !Number.isInteger(duration) || duration <= 0) {
+        return await fail("Invalid duration (must be a positive integer)");
+    }
+
+    if (!aspectRatio || !aspectRatio.trim()) {
+        return await fail("Invalid aspect ratio");
+    }
+
+    if (!Number.isFinite(timeout) || timeout <= 0) {
+        return await fail("Invalid timeout value");
+    }
+
+    if (!Number.isFinite(pollInterval) || pollInterval <= 0) {
+        return await fail("Invalid poll interval");
+    }
+
+    // -----------------------------------------------------------------------
+    // Build request
+    // -----------------------------------------------------------------------
+    const requestBody: any = {
+        prompt,
+        references,
+        aspect_ratio: aspectRatio,
+        duration
+    };
+
+    await log("Request configuration:", {
+        aspect_ratio: requestBody.aspect_ratio,
+        duration: requestBody.duration,
+        reference_count: references.length
+    });
+
+    // -----------------------------------------------------------------------
+    // Timeout controller
+    // -----------------------------------------------------------------------
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+        // can't await inside a plain timer callback — fire and forget safely
+        log("TIMEOUT: Aborting operation").catch(() => {});
+        controller.abort();
+    }, timeout);
+
+    try {
+        // -------------------------------------------------------------------
+        // Submit request
+        // -------------------------------------------------------------------
+        await log("Submitting request to Black Forest Labs");
+        const BFL_API_BASE = endpoint + "/" + model;
+
+        newContext.last_url = BFL_API_BASE;
+
+        const response = await fetch(BFL_API_BASE, {
+            method: "POST",
+            headers: {
+                "x-key": apiKey,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(requestBody),
+            signal: controller.signal
+        });
+
+        const startTimeAfterPost = Date.now();
+        await log("Submission HTTP status:", response.status);
+
+        const responseText = await response.text();
+
+        if (!response.ok) {
+            await log("Submission error response:", responseText);
+            return await fail(
+                `BFL HTTP ${response.status}: ${responseText}`,
+                response.status
+            );
+        }
+
+        const json: any = JSON.parse(responseText);
+
+        if (!json.id || !json.polling_url) {
+            return await fail("Missing prediction ID or polling URL");
+        }
+
+        await log("Request accepted");
+        await log("Prediction ID:", json.id);
+        await log("Polling URL:", json.polling_url);
+
+        // -------------------------------------------------------------------
+        // Poll for completion
+        // -------------------------------------------------------------------
+        let json2: any = null;
+        let pollCount = 0;
+
+        await log("Starting polling");
+        await log("Maximum polling duration:", `${timeout / 1000}s`);
+
+        while (Date.now() < deadline) {
+            pollCount++;
+
+            const pollResponse = await fetch(json.polling_url, {
+                method: "GET",
+                headers: {
+                    "x-key": apiKey
+                },
+                signal: controller.signal
+            });
+
+            if (!pollResponse.ok) {
+                return await fail(
+                    `Polling failed: HTTP ${pollResponse.status}`,
+                    pollResponse.status
+                );
+            }
+
+            const pollData: any = await pollResponse.json();
+            await log(`Poll #${pollCount}:`, pollData.status);
+
+            if (pollData.status === "Ready") {
+                json2 = pollData.result;
+                elapsedPolling = Number(
+                    ((Date.now() - startTimeAfterPost) / 1000).toFixed(2)
+                );
+                await log("Generation completed successfully");
+                break;
+            }
+
+            if ([
+                "Error",
+                "Failed",
+                "Request Moderated",
+                "Content Moderated"
+            ].includes(pollData.status)) {
+                return await fail(`Generation failed: ${pollData.status}`);
+            }
+
+            if (Date.now() >= deadline) {
+                break;
+            }
+
+            await new Promise(resolve =>
+                setTimeout(
+                    resolve,
+                    Math.min(
+                        pollInterval,
+                        Math.max(0, deadline - Date.now())
+                    )
+                )
+            );
+        }
+
+        await log("Total polling attempts:", pollCount);
+
+        if (!json2?.sample) {
+            return await fail("Generation timed out or video URL missing");
+        }
+
+        // -------------------------------------------------------------------
+        // Download video
+        // -------------------------------------------------------------------
+        await log("Downloading generated video");
+
+        const videoResponse = await fetch(json2.sample, {
+            signal: controller.signal
+        });
+
+        if (!videoResponse.ok) {
+            return await fail(
+                `Video download failed: HTTP ${videoResponse.status}`,
+                videoResponse.status
+            );
+        }
+
+        const videoBuffer = Buffer.from(
+            await videoResponse.arrayBuffer()
+        );
+
+        await log("Video downloaded");
+        await log("Video size:", `${(videoBuffer.length / 1024 / 1024).toFixed(2)} MB`);
+
+        // -------------------------------------------------------------------
+        // Save video
+        // -------------------------------------------------------------------
+        await log("Creating output directory:", dirname(outputPath));
+        await mkdir(dirname(outputPath), { recursive: true });
+
+        await log("Writing video to disk:", outputPath);
+        await writeFile(outputPath, videoBuffer);
+
+        await log("File successfully saved");
+
+        // -------------------------------------------------------------------
+        // Success
+        // -------------------------------------------------------------------
+        const elapsed = Number(
+            ((Date.now() - startTime) / 1000).toFixed(2)
+        );
+
+        await log("SUCCESS: Video operation completed");
+        await log("Total elapsed time:", `${elapsed}s`);
+        await log("Output:", outputPath);
+
+        newContext[setName] = outputPath;
+        newContext[setName + "_meta"] = {
+            output_path: outputPath,
+            json,
+            json2,
+            bytes: videoBuffer.length,
+            poll_count: pollCount,
+            elapsed,
+            elapsedPolling,
+            aspect_ratio: aspectRatio,
+            duration
+        };
+
+        return [0, newContext];
+
+    } catch (error) {
+        const message = error instanceof Error
+            ? error.message
+            : String(error);
+
+        await log("EXCEPTION:", message);
+
+        if (controller.signal.aborted) {
+            return await fail("Operation timed out");
+        }
+
+        return await fail(`BFL error: ${message}`);
+
+    } finally {
+        clearTimeout(timeoutId);
+        await log("Execution finished; timeout cleared");
+    }
+}

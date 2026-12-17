@@ -4,7 +4,7 @@ import { renderOnce } from './index.js';
 export async function context_render(args, context) {
   const newContext = {};
   try {
-    let setName = context.set_context ?? 'prev';
+    let setName = context.set ?? 'prev';
     const key = args?.[0];
 
     if (!key) {
@@ -14,7 +14,7 @@ export async function context_render(args, context) {
 
     const valueToReplace = context[key];
 
-    // Direct assignment (no set_context, no nesting)
+    // Direct assignment (no set, no nesting)
     newContext[setName] = renderOnce(valueToReplace, context);
     return [0, newContext];
   } catch (err) {

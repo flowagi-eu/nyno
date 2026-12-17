@@ -10,7 +10,7 @@ export async function context_copy(args, context) {
       return [-1, context];
     }
 
-    // Direct assignment (no set_context, no nesting)
+    // Direct assignment (no set, no nesting)
     context[key] = value;
 
     return [0, context];

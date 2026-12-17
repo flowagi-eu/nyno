@@ -5,7 +5,7 @@ export async function http_post_form(args, context) {
   const cookies = args[3] ?? null;
 
   let setName;
-  if ("set_context" in context) setName = context["set_context"];
+  if ("set" in context) setName = context["set"];
   else setName = "prev";
 
   let output = 1;

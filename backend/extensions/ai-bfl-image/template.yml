@@ -1,0 +1,12 @@
+- step: ai-bfl-image
+  args: 
+    - '${prev}' # prompt 
+    # '16:9' # aspectRatio
+    # '2k' # resolution
+    # true # grounding
+    
+  context:
+    BFL_MODEL: "flux3-image"
+    BFL_API_KEY: ""
+
+    

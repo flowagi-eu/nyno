@@ -1,4 +1,4 @@
-import yaml, {dump} from 'js-yaml';
+import { load,dump} from 'js-yaml';
 
 // custom modules
 import { refineNynoObject} from './functions/yaml-to-object-for-nyno1.js';
@@ -9,11 +9,12 @@ import { processJob, loadAllExtensions } from './worker.js';
 /**
  * Run a workflow from a YAML string content.
  */
-export async function runYamlString(dirs,yamlObj,customContext=null) {
+export async function runYamlString(dirs,yamlObj,customContext=null, streamId=null, streamFn=null, permissionsOverride = null) {
+
 
   // 1) text to object
   let obj = refineNynoObject(yamlObj);
-
+  
 if (obj.context === undefined || obj.context === null) {
   obj.context = {};
 }
@@ -26,34 +27,18 @@ if (obj.context === undefined || obj.context === null) {
   }
 
 
-  // Custom mode NYNO_INC_WORKFLOW (to include workflow in contex, needs securitty masking)
-  //if(obj.context && "NYNO_INC_WORKFLOW" in obj.context && obj.context.NYNO_INC_WORKFLOW){
-	//obj.context.NYNO_WORKFLOW_OBJ = JSON.parse(JSON.stringify(yamlObj));
-  //}
-  
-  // Extra var CONTEXT (rarely used: copy the workflow global context as variable to be used in steps)
-  /*
-  if(obj.context && "NYNO_EXTRA_VAR_CONTEXT" in obj.context && obj.context.NYNO_EXTRA_VAR_CONTEXT){
-    obj.context.CONTEXT = JSON.parse(JSON.stringify(obj.context));
-    
-    // except special vars that might need to be set manually
-    delete obj.context.CONTEXT['NYNO_ASYNC'];
-    delete obj.context.CONTEXT['NYNO_ONE_VAR'];
-    delete obj.context.CONTEXT['NYNO_EXTRA_VAR_CONTEXT'];
-    
-  }
-  */
-  
   // 2) object to flattened object
   let flattenedObj = flattenWorkflow(obj);
-
-
-  
-
 const steps = Array.from(new Set(Object.values(flattenedObj.steps).filter(v => typeof v === "string")));
 
 
+  // these are only for CLI, because otherwise extensions are loaded near instant through singleton
+  if(!streamFn) console.log(JSON.stringify([Date.now(), "info",'Loading extensions']));
+  
   const FUNCTIONS = await loadAllExtensions(dirs);
+  
+  // these are only for CLI, because otherwise extensions are loaded near instant through singleton
+  if(!streamFn) console.log(JSON.stringify([Date.now(),"success", 'Extensions ('+Object.keys(FUNCTIONS).length+') loaded']));
 
   // 3) execute flatten object
   const dynamicFunctions = {};
@@ -61,12 +46,53 @@ const steps = Array.from(new Set(Object.values(flattenedObj.steps).filter(v => t
     dynamicFunctions[item.id] = async function(step,args,context) {
 	try { 
 	
+  {
+    const line_log = [Date.now(), "info","Starting step "+step];
+    if(streamFn) await streamFn(streamId, line_log);
+    else console.log(JSON.stringify(line_log));
+  }
 
-        context['last_step'] = step; // special context
+
+      if(streamFn) {
+        if(!context.system){
+	   context.system = {};
+	}
+
+        context.system.stream_fn = streamFn;
+        context.system.stream_id = streamId;
+      }
+
+      const timeStart = Date.now();
           // Normal agentless runner step
-        const res = await processJob(FUNCTIONS,step, args,context);
+        const res = await processJob(FUNCTIONS,step, args,context,permissionsOverride);
+        res[1]['last_step'] = step; // special context
 
+const timeEnd = Date.now();
+      const time = timeEnd-timeStart;
 
+    {
+
+      let status;
+      let text;
+      if(res[0] == -1){
+          status = 'error';
+          text = 'Step '+step+' failed'
+      } else {
+        status = 'success';
+        text = 'Step '+step+' completed';
+      }
+    const line_log = [Date.now(), status,text];
+    
+    if(streamFn) await streamFn(streamId, line_log);
+    else console.log(JSON.stringify(line_log));
+  }
+
+  {
+    const line_log = [Date.now(), "step",{ input: {args,context:maskSecrets(context)}, output:res, time, time_meta: {start_ms: timeStart,end_ms:timeEnd}}];
+if(streamFn) await streamFn(streamId, line_log);
+    else console.log(JSON.stringify(line_log));
+
+  }
 
 	return res; // [retCode,deltaObj]
 	} catch(err) {
@@ -129,14 +155,62 @@ if(true) {
 	status = 'error';
   }
   
-  const retObj = { status, execution: workflowResult,time: (endTime - startTime) / 1000, time_meta: {start_ms: startTime, end_ms: endTime} };
+  const total_time = (endTime - startTime) / 1000;
+  const retObj = { status, time: total_time, time_meta: {start_ms: startTime, end_ms: endTime} };
   if(INSECURE_CORE_DEV_MODE && debugStepLog) {
     retObj['debugStepLog'] = debugStepLog;
   }
 
-  return maskSecretsAndDeleteInternal(retObj);
+  const cleanedRetObj = maskSecretsAndDeleteInternal(retObj);
+
+
+   {
+      const line_log = [Date.now(),"success",'Workflow completed successfully in '+total_time+'s'];
+      if(streamFn) await streamFn(streamId, line_log,true);
+    else console.log(JSON.stringify(line_log));
+   }
+
+   {
+    const line_log = [Date.now(),"end",{}];
+    for(const key of Object.keys(cleanedRetObj)) {
+      line_log[2][key] = cleanedRetObj[key];
+    }
+
+    if(streamFn) await streamFn(streamId, line_log,true);
+    else console.log(JSON.stringify(line_log));
+
+   }
+
+  return cleanedRetObj;
 }
 
+
+function maskSecrets(data, patterns = ["api_", "secret_"]) {
+
+  function walk(obj) {
+    if (!obj || typeof obj !== "object") return;
+
+    if (Array.isArray(obj)) {
+      for (const item of obj) {
+        walk(item);
+      }
+      return;
+    }
+
+    for (const key of Object.keys(obj)) {
+
+      if (patterns.some(pattern => key.includes(pattern))) {
+        obj[key] = "**********";
+        continue;
+      }
+
+      walk(obj[key]);
+    }
+  }
+
+  walk(data);
+  return data;
+}
 
 function maskSecretsAndDeleteInternal(data, patterns = ["api_", "secret_"]) {
   const internalKeys = new Set(["system","__renderedKeys", "workflowId", "__n_id"]);
@@ -171,8 +245,6 @@ function maskSecretsAndDeleteInternal(data, patterns = ["api_", "secret_"]) {
 }
 
 
-// direct execution for isolated agentless runner
-
 if (import.meta.main) {
 
   if (process.argv.length !== 3) {
@@ -191,7 +263,7 @@ if (import.meta.main) {
     text += chunk;
   }
 
-  const yamlObj = yaml.load(text);
+  const yamlObj = load(text);
 
 	const res = await runYamlString(dirs,yamlObj,yamlObj.context ?? {});
 	console.log(JSON.stringify(res));

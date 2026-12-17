@@ -2,7 +2,7 @@
 // returns [-1,{error}] on critical error
 // returns [n,{object}] for custom next node (0=most left node, 1=one next, 2=second next)
 export function nyno_if_isset(args = [], context = {}) {
-    const setName = context.set_context ?? 'prev';
+    const setName = context.set ?? 'prev';
 
     if (!args || args.length < 1) {
         context[`${setName}.usage`] = 'Usage: if_isset "key" or if_isset "key1" "key2" ...';

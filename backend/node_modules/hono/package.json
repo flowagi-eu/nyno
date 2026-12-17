@@ -1,0 +1,376 @@
+{
+  "name": "hono",
+  "version": "5.0.3",
+  "description": "Web framework built on Web Standards",
+  "main": "dist/index.js",
+  "type": "module",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "test": "tsc -p tsconfig.spec.json && vp test --run",
+    "test:watch": "vp test --watch",
+    "test:deno": "deno test --allow-read --allow-env --allow-write --allow-net -c runtime-tests/deno/deno.json runtime-tests/deno && deno test --no-lock -c runtime-tests/deno-jsx/deno.precompile.json runtime-tests/deno-jsx && deno test --no-lock -c runtime-tests/deno-jsx/deno.react-jsx.json runtime-tests/deno-jsx",
+    "test:bun": "bun test --jsx-import-source ../../src/jsx runtime-tests/bun",
+    "test:fastly": "vp test --run --project fastly",
+    "test:node": "vp test --run --project node",
+    "test:workerd": "vp test --run --project workerd",
+    "test:all": "pnpm run test && pnpm run test:deno && pnpm run test:bun",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "lint": "vp lint src runtime-tests build perf-measures benchmarks adapters",
+    "lint:fix": "vp lint --fix src runtime-tests build perf-measures benchmarks adapters",
+    "format": "vp fmt --check \"src/**/*.{js,ts,tsx}\" \"runtime-tests/**/*.{js,ts,tsx}\" \"build/**/*.{js,ts,tsx}\" \"perf-measures/**/*.{js,ts,tsx}\" \"benchmarks/**/*.{js,ts,tsx}\" \"adapters/**/*.{js,ts,tsx}\"",
+    "format:fix": "vp fmt \"src/**/*.{js,ts,tsx}\" \"runtime-tests/**/*.{js,ts,tsx}\" \"build/**/*.{js,ts,tsx}\" \"perf-measures/**/*.{js,ts,tsx}\" \"benchmarks/**/*.{js,ts,tsx}\" \"adapters/**/*.{js,ts,tsx}\"",
+    "editorconfig-checker": "editorconfig-checker",
+    "build": "pnpm run remove-dist && vp pack && publint",
+    "watch": "pnpm run remove-dist && vp pack --watch",
+    "coverage": "vp test --run --coverage",
+    "prerelease": "pnpm run test:deno && pnpm run build",
+    "release": "np --no-publish",
+    "remove-dist": "rm -rf dist",
+    "build:adapters": "pnpm -r --filter \"./adapters/*\" run build",
+    "test:adapters": "pnpm -r --filter \"./adapters/*\" run test",
+    "release:adapter": "node ./build/release-adapter.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./request": {
+      "types": "./dist/request.d.ts",
+      "default": "./dist/request.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "default": "./dist/types.js"
+    },
+    "./hono-base": {
+      "types": "./dist/hono-base.d.ts",
+      "default": "./dist/hono-base.js"
+    },
+    "./tiny": {
+      "types": "./dist/preset/tiny.d.ts",
+      "default": "./dist/preset/tiny.js"
+    },
+    "./quick": {
+      "types": "./dist/preset/quick.d.ts",
+      "default": "./dist/preset/quick.js"
+    },
+    "./http-exception": {
+      "types": "./dist/http-exception.d.ts",
+      "default": "./dist/http-exception.js"
+    },
+    "./basic-auth": {
+      "types": "./dist/middleware/basic-auth/index.d.ts",
+      "default": "./dist/middleware/basic-auth/index.js"
+    },
+    "./bearer-auth": {
+      "types": "./dist/middleware/bearer-auth/index.d.ts",
+      "default": "./dist/middleware/bearer-auth/index.js"
+    },
+    "./body-limit": {
+      "types": "./dist/middleware/body-limit/index.d.ts",
+      "default": "./dist/middleware/body-limit/index.js"
+    },
+    "./ip-restriction": {
+      "types": "./dist/middleware/ip-restriction/index.d.ts",
+      "default": "./dist/middleware/ip-restriction/index.js"
+    },
+    "./cache": {
+      "types": "./dist/middleware/cache/index.d.ts",
+      "default": "./dist/middleware/cache/index.js"
+    },
+    "./route": {
+      "types": "./dist/helper/route/index.d.ts",
+      "default": "./dist/helper/route/index.js"
+    },
+    "./mount": {
+      "types": "./dist/middleware/mount/index.d.ts",
+      "default": "./dist/middleware/mount/index.js"
+    },
+    "./cookie": {
+      "types": "./dist/helper/cookie/index.d.ts",
+      "default": "./dist/helper/cookie/index.js"
+    },
+    "./accepts": {
+      "types": "./dist/helper/accepts/index.d.ts",
+      "default": "./dist/helper/accepts/index.js"
+    },
+    "./compress": {
+      "types": "./dist/middleware/compress/index.d.ts",
+      "default": "./dist/middleware/compress/index.js"
+    },
+    "./context-storage": {
+      "types": "./dist/middleware/context-storage/index.d.ts",
+      "default": "./dist/middleware/context-storage/index.js"
+    },
+    "./cors": {
+      "types": "./dist/middleware/cors/index.d.ts",
+      "default": "./dist/middleware/cors/index.js"
+    },
+    "./csrf": {
+      "types": "./dist/middleware/csrf/index.d.ts",
+      "default": "./dist/middleware/csrf/index.js"
+    },
+    "./etag": {
+      "types": "./dist/middleware/etag/index.d.ts",
+      "default": "./dist/middleware/etag/index.js"
+    },
+    "./trailing-slash": {
+      "types": "./dist/middleware/trailing-slash/index.d.ts",
+      "default": "./dist/middleware/trailing-slash/index.js"
+    },
+    "./html": {
+      "types": "./dist/helper/html/index.d.ts",
+      "default": "./dist/helper/html/index.js"
+    },
+    "./css": {
+      "types": "./dist/helper/css/index.d.ts",
+      "default": "./dist/helper/css/index.js"
+    },
+    "./jsx": {
+      "types": "./dist/jsx/index.d.ts",
+      "default": "./dist/jsx/index.js"
+    },
+    "./jsx/jsx-dev-runtime": {
+      "types": "./dist/jsx/jsx-dev-runtime.d.ts",
+      "default": "./dist/jsx/jsx-dev-runtime.js"
+    },
+    "./jsx/jsx-runtime": {
+      "types": "./dist/jsx/jsx-runtime.d.ts",
+      "default": "./dist/jsx/jsx-runtime.js"
+    },
+    "./jsx/streaming": {
+      "types": "./dist/jsx/streaming.d.ts",
+      "default": "./dist/jsx/streaming.js"
+    },
+    "./jsx-renderer": {
+      "types": "./dist/middleware/jsx-renderer/index.d.ts",
+      "default": "./dist/middleware/jsx-renderer/index.js"
+    },
+    "./jsx/dom": {
+      "types": "./dist/jsx/dom/index.d.ts",
+      "default": "./dist/jsx/dom/index.js"
+    },
+    "./jsx/dom/jsx-dev-runtime": {
+      "types": "./dist/jsx/dom/jsx-dev-runtime.d.ts",
+      "default": "./dist/jsx/dom/jsx-dev-runtime.js"
+    },
+    "./jsx/dom/jsx-runtime": {
+      "types": "./dist/jsx/dom/jsx-runtime.d.ts",
+      "default": "./dist/jsx/dom/jsx-runtime.js"
+    },
+    "./jsx/dom/client": {
+      "types": "./dist/jsx/dom/client.d.ts",
+      "default": "./dist/jsx/dom/client.js"
+    },
+    "./jsx/dom/css": {
+      "types": "./dist/jsx/dom/css.d.ts",
+      "default": "./dist/jsx/dom/css.js"
+    },
+    "./jsx/dom/server": {
+      "types": "./dist/jsx/dom/server.d.ts",
+      "default": "./dist/jsx/dom/server.js"
+    },
+    "./jsx/signal": {
+      "types": "./dist/jsx/signal/index.d.ts",
+      "default": "./dist/jsx/signal/index.js"
+    },
+    "./jwt": {
+      "types": "./dist/middleware/jwt/index.d.ts",
+      "default": "./dist/middleware/jwt/index.js"
+    },
+    "./jwk": {
+      "types": "./dist/middleware/jwk/index.d.ts",
+      "default": "./dist/middleware/jwk/index.js"
+    },
+    "./timeout": {
+      "types": "./dist/middleware/timeout/index.d.ts",
+      "default": "./dist/middleware/timeout/index.js"
+    },
+    "./timing": {
+      "types": "./dist/middleware/timing/index.d.ts",
+      "default": "./dist/middleware/timing/index.js"
+    },
+    "./logger": {
+      "types": "./dist/middleware/logger/index.d.ts",
+      "default": "./dist/middleware/logger/index.js"
+    },
+    "./method-not-allowed": {
+      "types": "./dist/middleware/method-not-allowed/index.d.ts",
+      "default": "./dist/middleware/method-not-allowed/index.js"
+    },
+    "./method-override": {
+      "types": "./dist/middleware/method-override/index.d.ts",
+      "default": "./dist/middleware/method-override/index.js"
+    },
+    "./powered-by": {
+      "types": "./dist/middleware/powered-by/index.d.ts",
+      "default": "./dist/middleware/powered-by/index.js"
+    },
+    "./pretty-json": {
+      "types": "./dist/middleware/pretty-json/index.d.ts",
+      "default": "./dist/middleware/pretty-json/index.js"
+    },
+    "./request-id": {
+      "types": "./dist/middleware/request-id/index.d.ts",
+      "default": "./dist/middleware/request-id/index.js"
+    },
+    "./language": {
+      "types": "./dist/middleware/language/index.d.ts",
+      "default": "./dist/middleware/language/index.js"
+    },
+    "./secure-headers": {
+      "types": "./dist/middleware/secure-headers/index.d.ts",
+      "default": "./dist/middleware/secure-headers/index.js"
+    },
+    "./combine": {
+      "types": "./dist/middleware/combine/index.d.ts",
+      "default": "./dist/middleware/combine/index.js"
+    },
+    "./ssg": {
+      "types": "./dist/helper/ssg/index.d.ts",
+      "default": "./dist/helper/ssg/index.js"
+    },
+    "./streaming": {
+      "types": "./dist/helper/streaming/index.d.ts",
+      "default": "./dist/helper/streaming/index.js"
+    },
+    "./validator": {
+      "types": "./dist/validator/index.d.ts",
+      "default": "./dist/validator/index.js"
+    },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "default": "./dist/router.js"
+    },
+    "./router/reg-exp-router": {
+      "types": "./dist/router/reg-exp-router/index.d.ts",
+      "default": "./dist/router/reg-exp-router/index.js"
+    },
+    "./router/smart-router": {
+      "types": "./dist/router/smart-router/index.d.ts",
+      "default": "./dist/router/smart-router/index.js"
+    },
+    "./router/trie-router": {
+      "types": "./dist/router/trie-router/index.d.ts",
+      "default": "./dist/router/trie-router/index.js"
+    },
+    "./router/pattern-router": {
+      "types": "./dist/router/pattern-router/index.d.ts",
+      "default": "./dist/router/pattern-router/index.js"
+    },
+    "./router/linear-router": {
+      "types": "./dist/router/linear-router/index.d.ts",
+      "default": "./dist/router/linear-router/index.js"
+    },
+    "./utils/jwt": {
+      "types": "./dist/utils/jwt/index.d.ts",
+      "default": "./dist/utils/jwt/index.js"
+    },
+    "./utils/*": {
+      "types": "./dist/utils/*.d.ts",
+      "default": "./dist/utils/*.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./adapter": {
+      "types": "./dist/helper/adapter/index.d.ts",
+      "default": "./dist/helper/adapter/index.js"
+    },
+    "./factory": {
+      "types": "./dist/helper/factory/index.d.ts",
+      "default": "./dist/helper/factory/index.js"
+    },
+    "./handler": {
+      "types": "./dist/helper/handler/index.d.ts",
+      "default": "./dist/helper/handler/index.js"
+    },
+    "./serve-static": {
+      "types": "./dist/middleware/serve-static/index.d.ts",
+      "default": "./dist/middleware/serve-static/index.js"
+    },
+    "./testing": {
+      "types": "./dist/helper/testing/index.d.ts",
+      "default": "./dist/helper/testing/index.js"
+    },
+    "./dev": {
+      "types": "./dist/helper/dev/index.d.ts",
+      "default": "./dist/helper/dev/index.js"
+    },
+    "./ws": {
+      "types": "./dist/helper/websocket/index.d.ts",
+      "default": "./dist/helper/websocket/index.js"
+    },
+    "./conninfo": {
+      "types": "./dist/helper/conninfo/index.d.ts",
+      "default": "./dist/helper/conninfo/index.js"
+    },
+    "./proxy": {
+      "types": "./dist/helper/proxy/index.d.ts",
+      "default": "./dist/helper/proxy/index.js"
+    }
+  },
+  "author": "Yusuke Wada <yusuke@kamawada.com> (https://github.com/yusukebe)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/honojs/hono.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  },
+  "homepage": "https://hono.dev",
+  "keywords": [
+    "hono",
+    "web",
+    "app",
+    "http",
+    "application",
+    "framework",
+    "router",
+    "cloudflare",
+    "workers",
+    "fastly",
+    "compute",
+    "deno",
+    "bun",
+    "lambda",
+    "nodejs"
+  ],
+  "devDependencies": {
+    "@hono/node-server": "^2.0.12",
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^24.3.0",
+    "@types/ws": "^8.18.1",
+    "@typescript/native-preview": "7.0.0-dev.20260210.1",
+    "@vitest/coverage-v8": "5.0.1",
+    "bun-types": "^1.2.20",
+    "editorconfig-checker": "6.2.0",
+    "esbuild": "^0.27.1",
+    "jsdom": "22.1.0",
+    "msw": "^2.6.0",
+    "np": "11.2.1",
+    "pkg-pr-new": "^0.0.53",
+    "publint": "0.3.15",
+    "rolldown": "^1.2.10",
+    "typescript": "^6.0.3",
+    "vite-plugin-fastly-js-compute": "^0.4.2",
+    "vite-plus": "1.0.0",
+    "vitest": "5.0.1",
+    "wrangler": "4.107.0",
+    "ws": "^8.21.0",
+    "zod": "^3.23.8"
+  },
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

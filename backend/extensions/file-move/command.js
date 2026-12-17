@@ -28,7 +28,7 @@ export async function file_move(args, context) {
 
     return [0, context];
   } catch (err) {
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
 
     context[setName + "_error"] = {
       error_message: err.message,

@@ -7,7 +7,7 @@ export async function polling(ctx, req) {
             const task = ctx.getTask(taskId);
 
             if (!task) {
-                return [404, { error: "task not found" }];
+                return [404, { error: "task not found", taskId }];
             }
 
             return [

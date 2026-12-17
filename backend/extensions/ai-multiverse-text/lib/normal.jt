@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 
 export async function multiverse_normal(args, context) {
-    // main args
+
+    // Main args
     const prompt = args[0];
 
-    // context (required)
-    const multiverse_api_key = context.multiverse_api_key;
+
+    // Context (required)
+    const multiverse_api_key = context.api_key ?? "";
+
     if (!multiverse_api_key) {
-        return [-1, { error: 'Missing context.multiverse_api_key' }];
+        return [-1, { error: 'Missing context.multiverse api_key' }];
     }
 
-    // context + defaults
-    const set_name = context?.set_context || "prev";
+    // Context + defaults
+    const set_name = context?.set || "prev";
     const system_prompt = context?.system_prompt ?? "";
     const model = context?.multiverse_model || "quasar-1-2-358b";
 
@@ -40,6 +43,23 @@ export async function multiverse_normal(args, context) {
         messages = [];
     }
 
+    const endpoint = context.endpoint ??
+        "https://api-eu.compactif.ai/v1/chat/completions";
+
+    const line_log = [Date.now(), "info", {config:{
+        model,
+        set_name,
+        endpoint,
+        messages_count: messages.length,
+        json_mode: multiverse_json_mode,
+        temperature: multiverse_temperature,
+        streaming: true
+}}];
+console.log(JSON.stringify(line_log));
+
+
+    const system = context.system;
+
     return main(
         set_name,
         set_value,
@@ -49,7 +69,9 @@ export async function multiverse_normal(args, context) {
         model,
         messages,
         multiverse_json_mode,
-        multiverse_temperature
+        multiverse_temperature,
+        endpoint,
+        system
     );
 }
 
@@ -65,9 +87,15 @@ export async function main(
     messages: any[],
     multiverse_json_mode: boolean,
     multiverse_temperature = null,
+    endpoint: string,
+        system: object,
+
 ) {
 
+
     if (multiverse_temperature !== null) {
+        
+
         validateNumberBetween(
             { multiverse_temperature },
             0,
@@ -77,19 +105,21 @@ export async function main(
 
     const newContext = {};
 
-    // Explicitly preserve the model name
-    newContext.multiverse_model = model;
+    newContext.model = model;
 
     const error_key = `${set_name}_error`;
     const error_meta_key = `error_meta`;
 
     newContext[error_meta_key] = {};
 
-    const endpoint =
-        "https://api-eu.compactif.ai/v1/chat/completions";
+   
 
     // Add system message only when starting a new conversation
     if (messages.length === 0 && system_prompt.length !== 0) {
+        
+        const line_log = [Date.now(),'info','Adding system prompt to messages'];
+        console.log(JSON.stringify(line_log));
+
         messages.push({
             role: "system",
             content: system_prompt
@@ -102,9 +132,18 @@ export async function main(
         content: prompt
     });
 
+    const line_log = [Date.now(), 'info', 'Request messages prepared ('+messages.length+')'];
+    console.log(JSON.stringify(line_log));
+
+
+    // Enable streaming and request final usage statistics
     const payload = {
         model,
-        messages
+        messages,
+        stream: true,
+        stream_options: {
+            include_usage: true
+        }
     };
 
     // Optional temperature
@@ -124,26 +163,347 @@ export async function main(
             method: "POST",
             headers: {
                 "authorization": `Bearer ${multiverse_api_key}`,
-                "content-type": "application/json"
+                "content-type": "application/json",
+                "accept": "text/event-stream"
             },
             body: JSON.stringify(payload)
         });
 
+        {
+        const line_log = [Date.now(), 'info',{response:{
+            status: response.status,
+            ok: response.ok
+        }}];
+        console.log(JSON.stringify(line_log));
+        }
+
+
         if (!response.ok) {
             const text = await response.text();
-
             newContext[error_key] =
                 `API returned HTTP ${response.status}: ${text}`;
 
             return [1, newContext];
         }
 
-        const decoded = await response.json();
+        if (!response.body) {
+            throw new Error('Multiverse response has no readable body');
+        }
 
-        const lastMessage =
-            decoded?.choices?.[0]?.message?.content || "";
+        {
+        const line_log = [Date.now(), 'info','Starting to read stream'];
+        console.log(JSON.stringify(line_log));
+        }
 
-        // Store assistant response in conversation history
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        let buffer = '';
+        let lastMessage = '';
+        let streamFinished = false;
+
+        // API usage statistics, if supported
+        let finalUsage = null;
+        let finishReason = null;
+
+        // Count incoming content chunks
+        let chunkCount = 0;
+
+        const streamStartTime = Date.now();
+
+        let elapsedSeconds = 0;
+        let lastChunkTime = streamStartTime;
+
+        let liveCompletionTokens = 0;
+let timeToFirstChunk = null;
+        // Process individual SSE events
+        async function processSSEEvent(event) {
+            const lines = event.split(/\r?\n/);
+
+            for (const line of lines) {
+                if (!line.startsWith('data:')) continue;
+
+                const data = line.slice(5).trim();
+
+                if (!data) continue;
+
+                if (data === '[DONE]') {
+
+                    {
+                        const line_log = [Date.now(), 'info', 'Stream completed'];
+                        console.log(JSON.stringify(line_log));
+                    }
+
+                    streamFinished = true;
+                    continue;
+                }
+
+                let chunk;
+
+                try {
+                    chunk = JSON.parse(data);
+                } catch (err) {
+                    {
+                        const line_log = [Date.now(), 'error', 'Failed to parse stream event'];
+                        console.log(JSON.stringify(line_log));
+                    }
+
+                    {
+                        const line_log = [Date.now(), 'error', {failed_stream: data}];
+                        console.log(JSON.stringify(line_log));
+                    }
+
+                    continue;
+                }
+
+                // Capture usage before processing choices.
+                // The final usage event may not contain choices.
+                if (chunk?.usage) {
+                    finalUsage = chunk.usage;
+liveCompletionTokens = chunk.usage.completion_tokens ?? liveCompletionTokens;
+
+                let tokens_per_second = Number((liveCompletionTokens / elapsedSeconds).toFixed(2));
+
+
+
+
+
+
+                    {
+                    const line_log = [Date.now(),"stats",{
+                        prompt_tokens:
+                            finalUsage?.prompt_tokens ?? null,
+                        completion_tokens:
+                            finalUsage?.completion_tokens ?? null,
+                        total_tokens:
+                            finalUsage?.total_tokens ?? null,
+                            tokens_per_second,
+                    }];
+
+                    const streamFn = system?.stream_fn;
+                    if (typeof streamFn === "function") {
+                        try {
+                            await streamFn(system.stream_id, line_log);
+                            return;
+                        } catch {
+                            // fall back to console so a broken stream fn can't kill the run
+                        }
+                    } else {
+                        console.log(JSON.stringify(line_log));
+                    }
+
+
+                    }
+                    
+
+
+                }
+
+                const choice = chunk?.choices?.[0];
+
+                // Capture finish reason
+                if (choice?.finish_reason) {
+                    finishReason = choice.finish_reason;
+
+                    
+                }
+
+                // Extract incoming content delta
+                const delta = choice?.delta?.content;
+
+                if (delta === undefined || delta === null) {
+                    continue;
+                }
+
+                let chunkText = '';
+
+                if (typeof delta === 'string') {
+                    chunkText = delta;
+
+                } else if (Array.isArray(delta)) {
+                    chunkText = delta
+                        .filter(item => item.type === 'text')
+                        .map(item => item.text ?? '')
+                        .join('');
+                }
+
+                if (!chunkText) continue;
+
+
+
+if (timeToFirstChunk === null) {
+    timeToFirstChunk = Date.now() - streamStartTime;
+
+    console.log(JSON.stringify([
+        Date.now(),
+        "stats",
+        { time_to_first_chunk_ms: timeToFirstChunk }
+    ]));
+}
+
+
+
+
+                const now = Date.now();
+
+                chunkCount++;
+
+                lastMessage += chunkText;
+
+                elapsedSeconds =
+                    (now - streamStartTime) / 1000;
+
+                const intervalSeconds =
+                    (now - lastChunkTime) / 1000;
+
+                const averageChunksPerSecond =
+                    elapsedSeconds > 0
+                        ? chunkCount / elapsedSeconds
+                        : 0;
+
+                const instantChunksPerSecond =
+                    intervalSeconds > 0
+                        ? 1 / intervalSeconds
+                        : 0;
+
+                // Log each incoming content chunk
+                {
+    const line_log = [Date.now(),"chunk",chunkText];
+
+        const streamFn = system?.stream_fn;
+        if (typeof streamFn === "function") {
+            try {
+                await streamFn(system.stream_id, line_log);
+                return;
+            } catch {
+                // fall back to console so a broken stream fn can't kill the run
+            }
+        } else {
+            console.log(JSON.stringify(line_log));
+        }
+}
+
+
+                // Log live chunk speed
+
+                {
+                const log_line = [Date.now(),"stats",{
+                        chunks_per_second: Number(
+                            instantChunksPerSecond.toFixed(2)
+                        ),
+
+                        avg_chunks_per_second: Number(
+                            averageChunksPerSecond.toFixed(2)
+                        ),
+
+                        chunks_received: chunkCount,
+
+                    }];
+                console.log(JSON.stringify(
+                    log_line
+                ));
+
+                }
+
+                lastChunkTime = now;
+            }
+        }
+
+        // Read SSE stream
+        while (!streamFinished) {
+            const { value, done } = await reader.read();
+
+            if (done) {
+                break;
+            }
+
+            buffer += decoder.decode(value, { stream: true });
+
+            // Split complete SSE events
+            const events = buffer.split(/\r?\n\r?\n/);
+
+            buffer = events.pop() ?? '';
+
+            for (const event of events) {
+                await processSSEEvent(event);
+
+                if (streamFinished) break;
+            }
+        }
+
+        // Flush remaining decoder bytes
+        buffer += decoder.decode();
+
+        // Process any final event left in the buffer
+        if (buffer.trim()) {
+            await processSSEEvent(buffer);
+        }
+
+        // Calculate final streaming duration
+        const totalElapsedSeconds =
+            (Date.now() - streamStartTime) / 1000;
+
+        // Final chunk speed
+        const averageChunksPerSecond =
+            totalElapsedSeconds > 0
+                ? chunkCount / totalElapsedSeconds
+                : 0;
+
+        // Actual token usage supplied by API
+        const completionTokens =
+            finalUsage?.completion_tokens ?? null;
+
+        const promptTokens =
+            finalUsage?.prompt_tokens ?? null;
+
+        const totalTokens =
+            finalUsage?.total_tokens ?? null;
+
+        // Actual average TPS, based on API-reported completion tokens
+        const actualTPS =
+            completionTokens !== null && totalElapsedSeconds > 0
+                ? completionTokens / totalElapsedSeconds
+                : null;
+
+        // Final statistics
+        {
+        const line_log = [Date.now(),'info', {
+            stats: {
+            chunks_received: chunkCount,
+
+            average_chunks_per_second: Number(
+                averageChunksPerSecond.toFixed(2)
+            ),
+
+            prompt_tokens: promptTokens,
+
+            completion_tokens: completionTokens,
+
+            total_tokens: totalTokens,
+
+            total_elapsed_seconds: Number(
+                totalElapsedSeconds.toFixed(2)
+            ),
+
+            actual_tokens_per_second:
+                actualTPS !== null
+                    ? Number(actualTPS.toFixed(2))
+                    : 'UNAVAILABLE',
+
+            finish_reason: finishReason,
+            time_to_first_chunk_ms:timeToFirstChunk,
+
+            usage_available: completionTokens !== null
+            }
+        }];
+
+        console.log(JSON.stringify(line_log));
+        }
+    
+
+
+        // Store complete assistant response
         messages.push({
             role: "assistant",
             content: lastMessage
@@ -152,6 +512,7 @@ export async function main(
         // Return either full messages or just the response
         if (set_value === "MESSAGES") {
             newContext[set_name] = messages;
+
         } else {
             if (multiverse_json_mode) {
                 try {
@@ -162,20 +523,49 @@ export async function main(
 
                     return [1, newContext];
                 }
+
             } else {
                 newContext[set_name] = lastMessage;
             }
         }
 
-        // Store complete API response
-        newContext[`${set_name}_meta`] = decoded;
+        // Store metadata
+        newContext[`${set_name}_meta`] = {
+            streaming: true,
+            model,
+            usage: finalUsage,
+            messages,
 
-        // Also store conversation history in metadata
-        newContext[`${set_name}_meta`].messages = messages;
+            streaming_stats: {
+                chunks_received: chunkCount,
+
+                average_chunks_per_second: Number(
+                    averageChunksPerSecond.toFixed(2)
+                ),
+
+                prompt_tokens: promptTokens,
+
+                completion_tokens: completionTokens,
+
+                total_tokens: totalTokens,
+
+                total_elapsed_seconds: Number(
+                    totalElapsedSeconds.toFixed(2)
+                ),
+
+                actual_tokens_per_second:
+                    actualTPS !== null
+                        ? Number(actualTPS.toFixed(2))
+                        : null
+            }
+        };
+
+       
 
         return [0, newContext];
 
     } catch (e) {
+       
         newContext[error_key] =
             `Request error: ${String(e)}`;
 
@@ -184,7 +574,7 @@ export async function main(
 }
 
 
-// helpers / validators
+// Helpers / validators
 
 function validateNumberBetween(
     obj: Record<string, unknown>,
@@ -193,14 +583,19 @@ function validateNumberBetween(
 ): void {
     const [name, value] = Object.entries(obj)[0];
 
+    
     if (
         typeof value !== "number" ||
         !Number.isFinite(value) ||
         value < min ||
         value > max
     ) {
+        
+
         throw new TypeError(
             `${name} must be a number between ${min} and ${max}`
         );
     }
+
+    
 }

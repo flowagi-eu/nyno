@@ -57,9 +57,9 @@ RUN curl -fL \
 # --- Verify Node and npm ---
 RUN node --version && npm --version
 
-# --- Clone Best.js ---
-RUN git clone https://github.com/flowagi-eu/nyno-jt /opt/jt && \
-    cd /opt/jt && \
+# --- Install JT (for type safety)
+COPY scripts/jt /opt/jt
+RUN cd /opt/jt && \
     npm install && \
     npm link
 

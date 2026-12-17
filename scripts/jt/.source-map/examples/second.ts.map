@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/jstf/examples/second.ts"],
+  "sourcesContent": ["export function second() {\nconsole.log('hi');\n}\n"],
+  "mappings": "AAAO,SAAS,SAAS;AACzB,UAAQ,IAAI,IAAI;AAChB;",
+  "names": []
+}

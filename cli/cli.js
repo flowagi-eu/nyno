@@ -1,77 +1,136 @@
-import { readFile } from 'node:fs/promises';
+
+import { join } from 'path';
+import { readFileSync, existsSync } from 'fs';
 import yaml from './vendor/js-yaml.min.js';
+import { runTaskSync } from '../backend/taskmanager.config.ts';
 
-if(!process.argv[2]) {
-   console.log('usage: nyno10 [workflow.yml]');
-   process.exit(1);
-}
 
-const BASE = process.env.NYNO_BASE ?? 'http://0.0.0.0:9099';
-const AUTH = process.env.NYNO_SECRET_API_KEY ?? 'change_me';
-const WORKFLOW_FILE = process.argv[2];
-const POLL_MS = 150;
-const MAX_POLLS = 4000; // ~10 minutes at 150ms
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// --- minimal .env loader (replaces dotenv) ---
+function loadEnv(file = '.env') {
+  const path = join(process.cwd(), file);
+  if (!existsSync(path)) return;
 
-function pickTaskId(body) {
-  return body?.taskId ?? body?.id ?? body?.json?.taskId ?? body?.data?.taskId;
-}
+  const parsed = {};
+  const lines = readFileSync(path, 'utf8').split('\n');
 
-function pickStatus(body) {
-  return body?.status ?? body?.json?.status ?? body?.data?.status;
-}
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue; // skip blanks & comments
 
-async function main() {
-  const yamlText = await readFile(WORKFLOW_FILE, 'utf8');
-  const workflowJson = JSON.stringify(yaml.load(yamlText), null, 2);
+    const clean = trimmed.replace(/^export\s+/, ''); // optional "export " prefix
+    const eq = clean.indexOf('=');
+    if (eq === -1) continue;
 
-  // 1) submit workflow
-  const postRes = await fetch(`${BASE}/flows`, {
-    method: 'POST',
-    headers: {
-      Authorization: AUTH,
-      'Content-Type': 'application/json',
-    },
-    body: workflowJson,
-  });
-  if (!postRes.ok) {
-    throw new Error(`POST /flows failed ${postRes.status}: ${await postRes.text()}`);
-  }
-  const created = await postRes.json();
+    const key = clean.slice(0, eq).trim();
+    let val = clean.slice(eq + 1).trim();
 
-  const taskId = pickTaskId(created);
-  if (!taskId) throw new Error(`no taskId in response: ${JSON.stringify(created)}`);
-
-  // 2) poll until status changes away from "pending"
-  for (let i = 0; i < MAX_POLLS; i++) {
-    const res = await fetch(`${BASE}/polling/${encodeURIComponent(taskId)}`, {
-      headers: { Authorization: AUTH },
-    });
-    if (!res.ok) {
-      throw new Error(`GET /polling/${taskId} failed ${res.status}: ${await res.text()}`);
+    // strip surrounding quotes: "SOME ENV" → SOME ENV
+    if ((val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
     }
-    const data = await res.json();
-    const status = pickStatus(data);
 
-    if (status && status !== 'pending') {
+    if (key) parsed[key] = val; // last one wins within the file
+  }
 
-      const showFullTaskInfo = process.env.NYNO_SHOW_FULL_TASK ?? false;
-      if(showFullTaskInfo) {
-      	console.log(JSON.stringify(data, null, 2));
-      } else {
-      	console.log(JSON.stringify(data.result, null, 2));
+  // apply to process.env only if not already set (shell env takes precedence)
+  for (const [k, v] of Object.entries(parsed)) {
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+}
+
+console.log(JSON.stringify([Date.now(), "info", 'Loading .env']));
+loadEnv(); // reads ./.env from current working directory
+
+// --- CLI parsing: --permit (repeatable + CSV) ---
+const parseArgs = (argv) => {
+  const permits = new Set();
+  const files = [];
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+
+    if (arg === '-h' || arg === '--help') {
+      console.log(`Usage: nyno <workflow.yml> [options]
+
+Options:
+  --permit <list>   Permissions, comma-separated and/or repeatable
+                    e.g. --permit http,write_fs  or  --permit http --permit write_fs
+  -h, --help        Show this help`);
+      process.exit(0);
+    }
+
+    if (arg === '--permit') {
+      const val = argv[++i];
+      if (!val || val.startsWith('--')) {
+        console.error('❌ --permit requires a value');
+        process.exit(1);
       }
-
-      return data;
+      val.split(',').map(s => s.trim()).filter(Boolean).forEach(p => permits.add(p));
     }
-    await sleep(POLL_MS);
+    else if (arg.startsWith('--permit=')) {
+      arg.slice('--permit='.length)
+         .split(',')
+         .map(s => s.trim())
+         .filter(Boolean)
+         .forEach(p => permits.add(p));
+    }
+    else if (arg.startsWith('--')) {
+      console.error(`❌ Unknown flag: ${arg}`);
+      process.exit(1);
+    }
+    else {
+      files.push(arg);
+    }
   }
 
-  throw new Error(`timed out after ${MAX_POLLS} polls (${(MAX_POLLS * POLL_MS) / 1000}s)`);
+  return { permits: [...permits], file: files[0] };
+};
+
+const { permits, file } = parseArgs(process.argv.slice(2));
+
+if (!file) {
+  console.error('❌ Missing workflow file');
+  console.error('Usage: nyno <workflow.yml> --permit http,write_fs');
+  process.exit(1);
 }
 
-main().catch((err) => {
-  console.error(err);
+// Set permissions as comma-separated env var
+process.env.NYNO_PERMISSIONS = permits.join(',');
+
+
+if(process.env.NYNO_PERMISSIONS.trim().length===0){
+ //console.error(`🔐 NYNO_PERMISSIONS=none`);
+} else {
+ //console.error(`🔐 NYNO_PERMISSIONS=${process.env.NYNO_PERMISSIONS}`);
+  console.log(JSON.stringify([Date.now(), "success", "Permissions granted:" + process.env.NYNO_PERMISSIONS]));
+}
+
+const NYNO_DIRS = (process.env.NYNO_EXTENSION_DIRS ?? '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+
+
+
+console.log(JSON.stringify([Date.now(), "info", 'Extensions dirs: ' + NYNO_DIRS.join(', ')]));
+
+
+if (NYNO_DIRS.length === 0) {
+  console.error('❌ Missing NYNO_EXTENSION_DIRS');
+  console.error('Usage: nyno <workflow.yml> --permit http,write_fs');
   process.exit(1);
-});
+}
+
+// --- Load workflow with js-yaml ---
+console.log(JSON.stringify([Date.now(), "info", 'Loading workflow: ' + file]));
+const text = readFileSync(file, 'utf8');
+const {workflow,context} = yaml.load(text);
+
+// Run
+
+const result = await runTaskSync(NYNO_DIRS, workflow,context);
+
+//console.log(JSON.stringify(result, true, 2));

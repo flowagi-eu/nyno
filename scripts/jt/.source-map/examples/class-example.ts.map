@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/jstf/examples/class-example.ts"],
+  "sourcesContent": ["import { second } from './second.ts';\n\nclass User {\n   id = 1\n}\n\nfunction fn1(user) {\n  if (!(user instanceof User)) { throw new TypeError(\"user must be User\"); }\n\n\tconsole.log(user);\n}\n\nfunction fn2(user: User) {\n\tconsole.log(user);\n}\n\nsecond();\nfn1(new User());\nfn2('other type');\nsecond();\n\nfn1('other type'); // TypeError: user must be User\n"],
+  "mappings": "AAAA,SAAS,cAAc;AAEvB,MAAM,KAAK;AAAA,EACR,KAAK;AACR;AAEA,SAAS,IAAI,MAAM;AACjB,MAAI,EAAE,gBAAgB,OAAO;AAAE,UAAM,IAAI,UAAU,mBAAmB;AAAA,EAAG;AAE1E,UAAQ,IAAI,IAAI;AACjB;AAEA,SAAS,IAAI,MAAY;AACxB,UAAQ,IAAI,IAAI;AACjB;AAEA,OAAO;AACP,IAAI,IAAI,KAAK,CAAC;AACd,IAAI,YAAY;AAChB,OAAO;AAEP,IAAI,YAAY;",
+  "names": []
+}

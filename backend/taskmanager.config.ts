@@ -6,6 +6,7 @@ import { createSandboxFs } from './sandboxfs.config.ts';
 
 import path from 'node:path';
 
+/*
 const defaultDirs = [
   path.join(process.cwd(), 'backend', 'extensions'),
   path.join(process.cwd(), 'my-extensions'),
@@ -17,6 +18,9 @@ const dirs = (process.env.NYNO_EXTENSION_DIRS ?? defaultDirs.join(","))
   .filter(Boolean);
 
 loadAllExtensions(dirs);
+*/
+
+
 
 // Flat registry for system keys — extend from anywhere
 const systemExt = {
@@ -26,7 +30,8 @@ export function extendSystem(key, value) {
   systemExt[key] = value;
 }
 
-export async function runTaskSync(dirs, workflow, context) {
+export async function runTaskSync(dirs_local, workflow, context, stream_id=null,stream_fn=null) {
+
   const [sandboxfs_read, sandboxfs_write] = await createSandboxFs();
   const customContext = {
     system: {
@@ -36,7 +41,8 @@ export async function runTaskSync(dirs, workflow, context) {
     },
   };
 
-  return runYamlString(dirs, { workflow, context }, customContext);
+
+  return runYamlString(dirs_local, { workflow, context }, customContext, stream_id, stream_fn);
 }
 
 export const taskManager = createTaskManager({

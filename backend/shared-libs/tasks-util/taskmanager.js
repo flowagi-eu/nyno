@@ -1,20 +1,21 @@
 
 import { randomUUID } from "crypto";
 import v8 from "node:v8";
-
-const maxHeapMB = v8.getHeapStatistics().heap_size_limit / 1024 / 1024;
 const maxConcurrentProcesses = Math.max(
   1,
   Math.floor(Number(process.env.NYNO_CONCURRENT_PROCESS ?? 6))
 );
 
+console.log(JSON.stringify([Date.now(),"info",`Concurrency Limit: ${maxConcurrentProcesses}`]));
+
+const maxHeapMB = v8.getHeapStatistics().heap_size_limit / 1024 / 1024;
+
 const thresholdMB = maxHeapMB * (Number(process.env.NYNO_TASK_MEMORY_THRESHOLD ?? 0.6));
 
 const threshold = Number(process.env.NYNO_SYSTEM_MEMORY_THRESHOLD ?? 0.6);
 
-console.log(`Concurrency Limit: ${maxConcurrentProcesses}`);
-console.log(`V8 max heap: ${Math.round(maxHeapMB)} MB`);
-console.log(`Task admission threshold: ${Math.round(thresholdMB)} MB`);
+console.log(JSON.stringify([Date.now(),"info",`V8 max heap: ${Math.round(maxHeapMB)} MB`]));
+console.log(JSON.stringify([Date.now(),"info",`Task admission threshold: ${Math.round(thresholdMB)} MB`]));
 
 
 // Dynamically reduce concurrency based on free system memory.
@@ -47,8 +48,8 @@ const threshold = Number(process.env.NYNO_SYSTEM_MEMORY_THRESHOLD ?? 0.6);
 }
 
 
-console.log(`System total memory: ${Math.round(os.totalmem() / 1024 / 1024)} MB`);
-console.log(`System memory threshold: ${Math.round(os.totalmem() * threshold / 1024 / 1024)} MB`);
+console.log(JSON.stringify([Date.now(),"info", `System total memory: ${Math.round(os.totalmem() / 1024 / 1024)} MB`]));
+console.log(JSON.stringify([Date.now(),"info", `System memory threshold: ${Math.round(os.totalmem() * threshold / 1024 / 1024)} MB`]));
 
 
 

@@ -6,6 +6,7 @@ import { polling } from '../../http-server/handlers/polling.js'
 
 export async function runSubworkflow(workflow,context){
     const taskId = await startTask(workflow,context);
+    console.log("[subworkflow] task started", {taskId});
     const result = await pollTask(taskId);
     return result;
 }
@@ -16,29 +17,41 @@ export async function startTask(workflow,context){
     return taskInfo[1].taskId;
 }
 
-export async function pollTask(taskId, maxAttempts = 1000) {
-    const req = { params: { taskId } };
-    const ctx = await createCtx({headers: {authorization: process.env.SECRET_NYNO_API_KEY}});
-    const POLL_INTERVAL_MS = 100;
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const taskInfo = await polling(ctx, req); // [200, {status: "pending"}]
+export async function pollTask(taskId) {
+    const req = { params: { taskId } };
+    const ctx = await createCtx({
+        headers: {
+            authorization: process.env.SECRET_NYNO_API_KEY
+        }
+    });
+
+    const POLL_INTERVAL_MS = 100;
+    const TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+    const startTime = Date.now();
+
+    while (Date.now() - startTime < TIMEOUT_MS) {
+        console.log("[subworkflow] polling", { req });
+
+        const taskInfo = await polling(ctx, req);
+
+        console.log("[subworkflow] polling res", { taskInfo });
+
         const status = taskInfo[1]?.status;
 
         if (status !== "pending") {
             return taskInfo[1];
         }
 
-        // wait 100ms before next poll (skip on last attempt)
-        if (attempt < maxAttempts - 1) {
-            await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
-        }
+        await new Promise(resolve =>
+            setTimeout(resolve, POLL_INTERVAL_MS)
+        );
     }
-    
 
-    throw new Error(`Task ${taskId} still pending after ${maxAttempts} attempts (${maxAttempts * POLL_INTERVAL_MS}ms)`);
+    throw new Error(
+        `Task ${taskId} still pending after ${TIMEOUT_MS / 1000} seconds`
+    );
 }
-
 
 export async function subworkflow(args = [], context = {}) {
   const subworkflowObj = args[0];

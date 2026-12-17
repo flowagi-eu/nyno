@@ -1,0 +1,250 @@
+
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import { serve } from '@hono/node-server';
+import { randomUUID } from 'node:crypto';
+
+const app = new Hono();
+const PORT = 3000;
+
+const encoder = new TextEncoder();
+
+const streams = new Map<
+  string,
+  ReadableStreamDefaultController<Uint8Array>
+>();
+
+/**
+ * Send a JSON line to an active stream.
+ * Closes the stream when end=true.
+ */
+export function streamLine(
+  streamId: string,
+  data: unknown,
+  end = false,
+): boolean {
+  const controller = streams.get(streamId);
+
+  if (!controller) return false;
+
+  try {
+    controller.enqueue(
+      encoder.encode(JSON.stringify(data) + '\n')
+    );
+
+    if (end) {
+      controller.close();
+      streams.delete(streamId);
+    }
+
+    return true;
+  } catch {
+    streams.delete(streamId);
+    return false;
+  }
+}
+
+// HTML page
+const page = `<!doctype html>
+<meta charset="utf-8">
+<button id="start">start</button>
+<button id="stop" disabled>stop</button>
+status: <span id="status">idle</span>
+<pre id="out"></pre>
+
+<script type="module">
+const out = document.getElementById('out');
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('start');
+const stopBtn = document.getElementById('stop');
+
+let reader = null;
+let finished = false;
+
+const log = s => {
+  out.textContent += s + '\\n';
+  out.scrollTop = out.scrollHeight;
+};
+
+const setStatus = s => statusEl.textContent = s;
+
+startBtn.onclick = async () => {
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  finished = false;
+
+  setStatus('connecting…');
+
+  try {
+    const res = await fetch('/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        task: 'example',
+        message: 'Hello server',
+      }),
+    });
+
+    if (!res.ok || !res.body) {
+      throw new Error('Stream connection failed');
+    }
+
+    reader = res.body.getReader();
+
+    const dec = new TextDecoder();
+    let buf = '';
+
+    const handleLine = line => {
+      const msg = JSON.parse(line);
+
+      if (msg?.type === 'start') {
+        setStatus('streaming ' + msg.streamId);
+        log('⏩ START ' + line);
+        return;
+      }
+
+      if (msg?.type === 'end') {
+        log('⏹ END ' + line);
+        setStatus('ended');
+        finished = true;
+        return 'stop';
+      }
+
+      log(JSON.stringify(msg));
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      buf += dec.decode(value, { stream: true });
+
+      let i;
+
+      while ((i = buf.indexOf('\\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+
+        if (line && handleLine(line) === 'stop') {
+          await reader.cancel();
+          return;
+        }
+      }
+    }
+  } catch (err) {
+    log('ERROR: ' + err.message);
+    setStatus('error');
+  } finally {
+    if (reader) {
+      await reader.cancel().catch(() => {});
+      reader = null;
+    }
+
+    if (!finished && statusEl.textContent !== 'error') {
+      setStatus('closed');
+    }
+
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+};
+
+stopBtn.onclick = async () => {
+  if (reader) {
+    await reader.cancel();
+    reader = null;
+  }
+
+  finished = true;
+  setStatus('stopped by user');
+
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+};
+</script>`;
+
+// Home page
+app.get('/', (c) => c.html(page));
+
+// POST stream endpoint
+async function handleStream(c: Context) {
+  const streamId = randomUUID();
+
+  // Optional JSON request body
+  let body: unknown;
+
+  try {
+    body = await c.req.json();
+  } catch {
+    body = undefined;
+  }
+
+  let timer: ReturnType<typeof setInterval>;
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      streams.set(streamId, controller);
+
+      streamLine(streamId, {
+        type: 'start',
+        streamId,
+        body,
+        at: new Date().toISOString(),
+      });
+
+      let n = 0;
+      const MAX = 12;
+
+      timer = setInterval(() => {
+        n++;
+
+        if (n > MAX) {
+          clearInterval(timer);
+
+          streamLine(streamId, {
+            type: 'end',
+            streamId,
+            lines: MAX,
+            at: new Date().toISOString(),
+          }, true);
+
+          return;
+        }
+
+        streamLine(streamId, {
+          type: 'data',
+          n,
+          msg: 'json line ' + n,
+        });
+      }, 700);
+    },
+
+    cancel() {
+      clearInterval(timer);
+      streams.delete(streamId);
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
+app.post('/stream', handleStream);
+
+app.notFound((c) => c.text('Not found', 404));
+
+serve({
+  fetch: app.fetch,
+  port: PORT,
+}, (info) => {
+  console.log(`→ http://localhost:${info.port}`);
+});
+

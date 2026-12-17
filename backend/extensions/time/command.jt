@@ -42,8 +42,8 @@ function formatDate(date: Date, format: string): string {
     return result;
 }
 
-export function nyno_time(args: any, context: any) {
-    let setName = context['set_context'] ?? 'prev';
+export function time(args: any, context: any) {
+    let setName = context['set'] ?? 'prev';
     // If format is not defined, the value is 'timestamp'
     let format = context['format'] ?? 'timestamp';
     

@@ -43,7 +43,7 @@ export function uuidv7(args, context) {
 
     return 0;
   } catch (error) {
-    const setName = context?.set_context ?? "prev";
+    const setName = context?.set ?? "prev";
     context[setName + ".error"] = {
       error_message: error.message
     };

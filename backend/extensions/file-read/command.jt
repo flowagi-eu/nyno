@@ -14,11 +14,15 @@ export async function main(setName: string, filepath: string, readFs: object) {
     const newContext = {};
     try {
         const [retCode, content] = await readFs.cat(filepath);
-        if(retCode != 0) {
-            return [retCode,content];
-        }
 
+        if(retCode != 0) {
+            newContext[setName] = '';
+            newContext[setName + "_meta"] = content;
+            return [retCode,newContext];
+        }
+        
         newContext[setName] = content;
+
         if(filepath.endsWith('json')) {
         	newContext[setName + "_meta"] = {json: JSON.parse(content)};
         }
