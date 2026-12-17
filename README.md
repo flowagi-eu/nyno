@@ -1,4 +1,4 @@
-# Nyno 11
+# Nyno 11 ([See also blog post](https://nyno.dev/nyno-v11-the-open-permission-based-streaming-workflow-protocol-engine-for-european-ai-and-more))
 
 ## `Derisk AI innovation` by separating code from configuration.
 Nyno is a global open protocol to derisk AI innovation.
