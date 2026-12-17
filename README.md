@@ -1,4 +1,4 @@
-# Nyno 10
+# Nyno 11
 
 ## `Derisk AI innovation` by separating code from configuration.
 Nyno is a global open protocol to derisk AI innovation.
@@ -93,54 +93,114 @@ workflow:
        - Reached Node 3
 ```
 
-## Install and Use
+# Get Started Today in 3 Simple Steps
 
-### Run the Server
-```
+## 1. Install & Test Nyno 11.
+
+
+
+#### Quick Start (CLI, zero install):
+```bash
 git clone https://github.com/flowagi-eu/nyno
-cd nyno && bash run-container-prod.sh podman # or docker
+cd nyno
+echo "alias nyno11=\"node $(realpath scripts/jt/bin/jt.js) $(realpath cli/cli.js)\"" >> ~/.bashrc
+echo 'export NYNO_EXTENSION_DIRS="$(realpath backend/extensions),$(realpath ./my-extensions)"' >> ~/.bashrc
+
+source ~/.bashrc
 ```
 
-### Run Your First Workflow
-Create your first workflow.yml:
+Usage:
+```bash
+nyno11 workflow.yml --permit='http,fs'
+```
+
+---
+
+
+#### Or Run Nyno as  Worker Engine (HTTP, docker/podman):
+Download & Run the worker engin
+```bash
+podman pull docker.io/flowagi/nyno
+git clone https://github.com/flowagi-eu/nyno
+
+cd nyno
+echo "alias nyno11_fast=\"node $(realpath scripts/jt/bin/jt.js) $(realpath cli/http.js)\"" >> ~/.bashrc
+
+source ~/.bashrc
+
+bash run-container-prod.sh podman # or docker
+```
+
+Usage:
+```bash
+nyno11_fast workflow.yml --permit='http,fs'
+```
+
+---
+
+
+
+
+
+
+## 2. Run your first Nyno AI Workflow.
+
+```bash
+nyno11 first-workflow.yml --permit='http'
+```
+first-workflow.yml
 ```yml
 workflow:
   - step: ai-mistral-text
     args:
-      - hi
+      - whats quantum mechanics
     context:
-      mistral_api_key: "your-mistral-api-key"
-```
+      api_key: "********"
+      model: mistral-large-4
 
-Run it with the NodeJS CLI:
-```
-node nyno/cli/cli.js workflow.yml
-```
-
-### Optionally add the nyno10 alias:
-
-```
-alias nyno10='node $HOME/nyno/cli/cli.js'
-```
-
-So in the future you can use:
-```
-nyno10 workflow.yml
 ```
 
 ---
 
-## Extensions
-Nyno can be extended with Python, JavaScript and Rust/WASM (WASI P2) extensions, so you can add your own steps. 
+## 3. Create your first custom step.
 
-You can place custom extensions in the `./my-extensions` folder.
+my-extensions/your-first-step/command.js:
+```js
+export function your_first_step(args, context) {
+    const markdown = args[0];
+    const codeBlock = markdown.split("```")[1];
+    const code = codeBlock.substring(codeBlock.indexOf("\n") + 1).trim();
 
-See also `./my-extensions/README.md`
+    return [0, { [context.set || "prev"]: code }];
+}
+```
+
+second-workflow.yml:
+```yml
+workflow:
+  - step: ai-mistral-text
+    args:
+      - whats quantum mechanics
+    context:
+      api_key: "********"
+      model: mistral-large-4
+  - step: your-first-extension
+    args:
+      - ${prev} # from AI
+```
+
+Run:
+```bash
+nyno11 second-workflow.yml --permit='http'
+```
 
 ---
 
-## Need more help?
 
-### 🌐 Community
 
-We're also on Reddit! Join us at [r/Nyno](https://www.reddit.com/r/Nyno/).
+
+
+# More Questions? 
+
+[Join our community on Reddit](https://reddit.com/r/Nyno) or [reach out directly 🇳🇱](https://www.linkedin.com/in/mj-schermer/).
+
