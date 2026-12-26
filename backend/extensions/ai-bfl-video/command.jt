@@ -52,7 +52,7 @@ export function ai_bfl_video(args: any, context: any): Promise<[number, any]> {
 
     const pollInterval: number = Number(process.env.BFL_POLL_INTERVAL || 333);
     const timeout: number = Number(process.env.BFL_TIMEOUT || 300000);
-    const endpoint = context.endpoint ?? 'https://api.bfl.ai/v1';
+    const endpoint = context.endpoint ?? 'https://api.eu.bfl.ai/v1';
 
     return main(
         endpoint,
@@ -161,6 +161,7 @@ export async function main(
     await log("Starting video operation");
     await log("Model:", model);
     await log("Output path:", outputPath);
+        await log("Endpoint:", endpoint);
     await log("Prompt:", prompt);
     await log("References count:", references.length);
     await log("Aspect ratio:", aspectRatio);

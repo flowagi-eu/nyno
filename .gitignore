@@ -2,6 +2,7 @@
 **/target/
 **/.jt/
 target
+docker.env
 .ascend
 build
 h

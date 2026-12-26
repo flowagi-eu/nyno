@@ -1,0 +1,78 @@
+import MarkdownIt from 'markdown-it';
+
+
+const md = new MarkdownIt();
+
+/**
+ * Wrapper: extracts raw args/context and passes clean, typed params to main()
+ */
+export function string_get_first_codeblock(args: any, context: any) {
+    let markdown: string = args[0];
+    let setName: string = context['set_context'] ?? 'prev';
+    let metaName: string = context['set_meta'] ?? 'prev_meta';
+
+    return main(markdown, setName, metaName);
+}
+
+@CheckAtRuntime
+export function main(markdown: string, setName: string, metaName: string): [number, any] {
+    let newContext: any = {};
+
+    // --- Soft failure: empty markdown, proceed with defaults ---
+    if (!markdown) {
+        newContext[setName] = null;
+        newContext[metaName] = { type: null, lang: null, count: 0 };
+        return [1, newContext];
+    }
+
+    try {
+        const tokens = md.parse(markdown, {});
+
+        let codeblockCount: number = 0;
+        let firstCodeblock: string | null = null;
+        let firstCodeblockType: string | null = null;
+        let firstCodeblockLang: string | null = null;
+
+        for (let i = 0; i < tokens.length; i++) {
+            const token = tokens[i];
+
+            if (token.type === 'fence' || token.type === 'code_block') {
+                codeblockCount++;
+
+                if (firstCodeblock === null) {
+                    firstCodeblock = token.content;
+
+                    if (token.type === 'fence') {
+                        firstCodeblockType = 'fenced';
+                        firstCodeblockLang = token.info ? token.info.trim() : null;
+                    } else {
+                        firstCodeblockType = 'indented';
+                        firstCodeblockLang = null;
+                    }
+                }
+            }
+        }
+
+        // Populate outputs
+        newContext[setName] = firstCodeblock;
+        newContext[metaName] = {
+            type: firstCodeblockType,
+            lang: firstCodeblockLang,
+            count: codeblockCount
+        };
+
+        // --- Soft failure: parsed successfully but no codeblocks found ---
+        if (firstCodeblock === null) {
+            return [1, newContext];
+        }
+
+        // --- Success: first codeblock extracted ---
+        return [0, newContext];
+
+    } catch (error) {
+        // --- Critical error: markdown-it parsing threw ---
+        newContext[setName] = null;
+        newContext[metaName] = { type: null, lang: null, count: 0 };
+        return [-1, newContext];
+    }
+}

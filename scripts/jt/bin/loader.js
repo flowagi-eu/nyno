@@ -1,40 +1,43 @@
-import { readFile, mkdir, writeFile, stat } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
+import {
+  readFileSync,
+  mkdirSync,
+  writeFileSync,
+  statSync,
+} from "node:fs";
+
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { transform } from "esbuild";
+import { transformSync } from "esbuild";
 
 const PROJECT_ROOT = process.env.JT_SCRIPT_DIR;
 const SOURCE_MAP_ROOT = resolve(PROJECT_ROOT, ".source-map");
 
-/*
- * Disk cache for compiled output:
- *
- *   .jt/cache.txt                 -> manifest: { version, entries: { "rel/path.ts": mtimeMs } }
- *   .jt/cache/rel/path.ts.js      -> compiled JS
- *   .jt/cache/rel/path.ts.js.map  -> external source map
- */
 const CACHE_VERSION = 1;
 const JT_ROOT = resolve(PROJECT_ROOT, ".jt");
 const CACHE_ROOT = resolve(JT_ROOT, "cache");
 const CACHE_MANIFEST = resolve(JT_ROOT, "cache.txt");
 
-let ENABLE_SOURCEMAP = false;
+const ENABLE_SOURCEMAP =
+  process.env.JT_ENABLE_SOURCEMAP === "1";
 
-if (process.env.JT_ENABLE_SOURCEMAP !== undefined) {
-  ENABLE_SOURCEMAP = process.env.JT_ENABLE_SOURCEMAP === '1';
-}
+const NODE_MODULES = `${sep}node_modules${sep}`;
 
 let manifestCache = null;
 
-async function readManifest() {
+function readManifest() {
   if (manifestCache !== null) {
     return manifestCache;
   }
 
   try {
-    const parsed = JSON.parse(await readFile(CACHE_MANIFEST, "utf8"));
+    const parsed = JSON.parse(
+      readFileSync(CACHE_MANIFEST, "utf8"),
+    );
+
     manifestCache =
-      parsed.version === CACHE_VERSION ? (parsed.entries ?? {}) : {};
+      parsed.version === CACHE_VERSION
+        ? (parsed.entries ?? {})
+        : {};
   } catch {
     manifestCache = {};
   }
@@ -42,30 +45,29 @@ async function readManifest() {
   return manifestCache;
 }
 
-async function writeManifest(entries) {
+function writeManifest(entries) {
   manifestCache = entries;
 
-  await mkdir(JT_ROOT, { recursive: true });
-  await writeFile(
+  mkdirSync(JT_ROOT, { recursive: true });
+
+  writeFileSync(
     CACHE_MANIFEST,
-    JSON.stringify({ version: CACHE_VERSION, entries }, null, 2),
+    JSON.stringify(
+      { version: CACHE_VERSION, entries },
+      null,
+      2,
+    ),
     "utf8",
   );
 }
 
-
-
-import { sep } from "node:path";
-
-const NODE_MODULES = `${sep}node_modules${sep}`;
-
 /*
  * ---------------------------------------------------------------------------
- * Node ESM loader
+ * Node synchronous ESM loader
  * ---------------------------------------------------------------------------
  */
 
-export async function load(url, context, nextLoad) {
+export function load(url, context, nextLoad) {
   if (!url.startsWith("file:")) {
     return nextLoad(url, context);
   }
@@ -76,42 +78,47 @@ export async function load(url, context, nextLoad) {
     return nextLoad(url, context);
   }
 
-  // only allow certain extensions for security
   if (!/\.(ts|jt|tsx)$/.test(filename)) {
     return nextLoad(url, context);
   }
 
   const relativePath = relative(PROJECT_ROOT, filename);
 
-  const cacheFile = resolve(CACHE_ROOT, `${relativePath}.js`);
+  const cacheFile = resolve(
+    CACHE_ROOT,
+    `${relativePath}.js`,
+  );
+
   const cacheMapFile = `${cacheFile}.map`;
-  const mapPath = resolve(SOURCE_MAP_ROOT, `${relativePath}.map`);
 
-  /*
-   * ---------------------------------------------------------------------
-   * Cache hit: mtime unchanged since last run -> load compiled JS from
-   * .jt/cache instead of re-running preprocess + esbuild.
-   * ---------------------------------------------------------------------
-   */
-  const { mtimeMs } = await stat(filename);
-  const manifest = await readManifest();
+  const mapPath = resolve(
+    SOURCE_MAP_ROOT,
+    `${relativePath}.map`,
+  );
 
+  const { mtimeMs } = statSync(filename);
+  const manifest = readManifest();
+
+  // Cache hit
   if (manifest[relativePath] === mtimeMs) {
     try {
-      const code = await readFile(cacheFile, "utf8");
+      const code = readFileSync(cacheFile, "utf8");
 
-      // replay the source map write so .source-map stays in sync
       if (ENABLE_SOURCEMAP) {
-        void (async () => {
-          try {
-            const map = await readFile(cacheMapFile, "utf8");
-            await mkdir(dirname(mapPath), { recursive: true });
-            await writeFile(mapPath, map, "utf8");
-          } catch (error) {
-            console.error(`jt: failed to replay source map: ${mapPath}`);
-            console.error(error);
-          }
-        })();
+        try {
+          const map = readFileSync(cacheMapFile, "utf8");
+
+          mkdirSync(dirname(mapPath), {
+            recursive: true,
+          });
+
+          writeFileSync(mapPath, map, "utf8");
+        } catch (error) {
+          console.error(
+            `jt: failed to replay source map: ${mapPath}`,
+          );
+          console.error(error);
+        }
       }
 
       return {
@@ -120,19 +127,15 @@ export async function load(url, context, nextLoad) {
         shortCircuit: true,
       };
     } catch {
-      // cache file missing/corrupt -> fall through and recompile
+      // Cache missing/corrupt: recompile.
     }
   }
 
-  /*
-   * ---------------------------------------------------------------------
-   * Cache miss: preprocess + transform, then persist under .jt/
-   * ---------------------------------------------------------------------
-   */
-  let source = await readFile(filename, "utf8");
+  // Cache miss: preprocess + transform
+  let source = readFileSync(filename, "utf8");
   source = preprocess(source);
 
-  const result = await transform(source, {
+  const result = transformSync(source, {
     loader: filename.endsWith(".tsx") ? "tsx" : "ts",
     format: "esm",
     platform: "node",
@@ -142,36 +145,37 @@ export async function load(url, context, nextLoad) {
     sourcesContent: true,
   });
 
-  /*
-   * Persist compiled output + mtime. Awaited (unlike the source map
-   * below) so the cache is actually on disk before we return.
-   */
+  // Persist compiled output
   try {
-    await mkdir(dirname(cacheFile), { recursive: true });
-    await writeFile(cacheFile, result.code, "utf8");
-    await writeFile(cacheMapFile, result.map, "utf8");
+    mkdirSync(dirname(cacheFile), {
+      recursive: true,
+    });
+
+    writeFileSync(cacheFile, result.code, "utf8");
+    writeFileSync(cacheMapFile, result.map, "utf8");
 
     manifest[relativePath] = mtimeMs;
-    await writeManifest(manifest);
+    writeManifest(manifest);
   } catch (error) {
     console.error(`jt: failed to write cache: ${cacheFile}`);
     console.error(error);
   }
 
-  /*
-   * Fire and forget: live source map write (unchanged behavior).
-   */
-  void (async () => {
+  // Write live source map
+  if (ENABLE_SOURCEMAP) {
     try {
-      if (ENABLE_SOURCEMAP === true) {
-        await mkdir(dirname(mapPath), { recursive: true });
-        await writeFile(mapPath, result.map, "utf8");
-      }
+      mkdirSync(dirname(mapPath), {
+        recursive: true,
+      });
+
+      writeFileSync(mapPath, result.map, "utf8");
     } catch (error) {
-      console.error(`tsrun: failed to write source map: ${mapPath}`);
+      console.error(
+        `tsrun: failed to write source map: ${mapPath}`,
+      );
       console.error(error);
     }
-  })();
+  }
 
   return {
     format: "module",
@@ -179,6 +183,9 @@ export async function load(url, context, nextLoad) {
     shortCircuit: true,
   };
 }
+
+
+
 
 
 

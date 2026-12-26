@@ -39,9 +39,9 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
 fi
 
 LOG_DIR="$ROOT/logs"
-PID_FILE="$LOG_DIR/nyno-v10.pid"
+PID_FILE="$LOG_DIR/nyno-v11.pid"
 # set NYNO_LOG_FILE=/dev/stdout to stream the server into `docker logs` instead
-LOG_FILE="${NYNO_LOG_FILE:-$LOG_DIR/nyno-v10.log}"
+LOG_FILE="${NYNO_LOG_FILE:-$LOG_DIR/nyno-v11.log}"
 mkdir -p "$LOG_DIR"
 
 DEVSERVER_PID=""
@@ -170,17 +170,17 @@ restart_devserver() {
     echo ""
     echo "========== RESTARTING DEVSERVER =========="
 
-    svc_stop "nyno-v10.service"
+    svc_stop "nyno-v11.service"
 
-    svc_run "nyno-v10" /usr/bin/bash "$ROOT/scripts/start-devserver.sh"
+    svc_run "nyno-v11" /usr/bin/bash "$ROOT/scripts/start-devserver.sh"
 
-    echo "[DEVSERVER] systemd unit: nyno-v10"
+    echo "[DEVSERVER] systemd unit: nyno-v11"
     echo "[DEVSERVER] Runner PID: $DEVSERVER_PID"
     echo "========== RESTART COMPLETE =========="
 }
 
 # stop the devserver when the watcher exits
-trap 'svc_stop "nyno-v10.service"' EXIT
+trap 'svc_stop "nyno-v11.service"' EXIT
 
 echo "[WATCH] Watching for directories, command.* and template.yml"
 

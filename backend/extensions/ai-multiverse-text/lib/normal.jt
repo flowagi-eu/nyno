@@ -5,7 +5,6 @@ export async function multiverse_normal(args, context) {
     // Main args
     const prompt = args[0];
 
-
     // Context (required)
     const multiverse_api_key = context.api_key ?? "";
 
@@ -46,17 +45,24 @@ export async function multiverse_normal(args, context) {
     const endpoint = context.endpoint ??
         "https://api-eu.compactif.ai/v1/chat/completions";
 
-    const line_log = [Date.now(), "info", {config:{
-        model,
-        set_name,
-        endpoint,
-        messages_count: messages.length,
-        json_mode: multiverse_json_mode,
-        temperature: multiverse_temperature,
-        streaming: true
-}}];
-console.log(JSON.stringify(line_log));
+    // Configuration logging
+    const line_log = [
+        Date.now(),
+        "info",
+        {
+            config: {
+                model,
+                set_name,
+                endpoint,
+                messages_count: messages.length,
+                json_mode: multiverse_json_mode,
+                temperature: multiverse_temperature,
+                streaming: true
+            }
+        }
+    ];
 
+    console.log(JSON.stringify(line_log));
 
     const system = context.system;
 
@@ -88,14 +94,10 @@ export async function main(
     multiverse_json_mode: boolean,
     multiverse_temperature = null,
     endpoint: string,
-        system: object,
-
+    system: object,
 ) {
 
-
     if (multiverse_temperature !== null) {
-        
-
         validateNumberBetween(
             { multiverse_temperature },
             0,
@@ -112,12 +114,17 @@ export async function main(
 
     newContext[error_meta_key] = {};
 
-   
+    newContext.last_url = endpoint;
 
     // Add system message only when starting a new conversation
     if (messages.length === 0 && system_prompt.length !== 0) {
-        
-        const line_log = [Date.now(),'info','Adding system prompt to messages'];
+
+        const line_log = [
+            Date.now(),
+            'info',
+            'Adding system prompt to messages'
+        ];
+
         console.log(JSON.stringify(line_log));
 
         messages.push({
@@ -132,7 +139,12 @@ export async function main(
         content: prompt
     });
 
-    const line_log = [Date.now(), 'info', 'Request messages prepared ('+messages.length+')'];
+    const line_log = [
+        Date.now(),
+        'info',
+        'Request messages prepared (' + messages.length + ')'
+    ];
+
     console.log(JSON.stringify(line_log));
 
 
@@ -159,6 +171,7 @@ export async function main(
     }
 
     try {
+
         const response = await fetch(endpoint, {
             method: "POST",
             headers: {
@@ -169,17 +182,26 @@ export async function main(
             body: JSON.stringify(payload)
         });
 
+        // Response logging
         {
-        const line_log = [Date.now(), 'info',{response:{
-            status: response.status,
-            ok: response.ok
-        }}];
-        console.log(JSON.stringify(line_log));
+            const line_log = [
+                Date.now(),
+                'info',
+                {
+                    response: {
+                        status: response.status,
+                        ok: response.ok
+                    }
+                }
+            ];
+
+            console.log(JSON.stringify(line_log));
         }
 
-
         if (!response.ok) {
+
             const text = await response.text();
+
             newContext[error_key] =
                 `API returned HTTP ${response.status}: ${text}`;
 
@@ -190,11 +212,16 @@ export async function main(
             throw new Error('Multiverse response has no readable body');
         }
 
+        // Stream starting
         {
-        const line_log = [Date.now(), 'info','Starting to read stream'];
-        console.log(JSON.stringify(line_log));
-        }
+            const line_log = [
+                Date.now(),
+                'info',
+                'Starting to read stream'
+            ];
 
+            console.log(JSON.stringify(line_log));
+        }
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -203,7 +230,7 @@ export async function main(
         let lastMessage = '';
         let streamFinished = false;
 
-        // API usage statistics, if supported
+        // API usage statistics
         let finalUsage = null;
         let finishReason = null;
 
@@ -216,12 +243,15 @@ export async function main(
         let lastChunkTime = streamStartTime;
 
         let liveCompletionTokens = 0;
-let timeToFirstChunk = null;
+        let timeToFirstChunk = null;
+
         // Process individual SSE events
         async function processSSEEvent(event) {
+
             const lines = event.split(/\r?\n/);
 
             for (const line of lines) {
+
                 if (!line.startsWith('data:')) continue;
 
                 const data = line.slice(5).trim();
@@ -231,7 +261,12 @@ let timeToFirstChunk = null;
                 if (data === '[DONE]') {
 
                     {
-                        const line_log = [Date.now(), 'info', 'Stream completed'];
+                        const line_log = [
+                            Date.now(),
+                            'info',
+                            'Stream completed'
+                        ];
+
                         console.log(JSON.stringify(line_log));
                     }
 
@@ -243,14 +278,26 @@ let timeToFirstChunk = null;
 
                 try {
                     chunk = JSON.parse(data);
+
                 } catch (err) {
+
                     {
-                        const line_log = [Date.now(), 'error', 'Failed to parse stream event'];
+                        const line_log = [
+                            Date.now(),
+                            'error',
+                            'Failed to parse stream event'
+                        ];
+
                         console.log(JSON.stringify(line_log));
                     }
 
                     {
-                        const line_log = [Date.now(), 'error', {failed_stream: data}];
+                        const line_log = [
+                            Date.now(),
+                            'error',
+                            { failed_stream: data }
+                        ];
+
                         console.log(JSON.stringify(line_log));
                     }
 
@@ -258,46 +305,61 @@ let timeToFirstChunk = null;
                 }
 
                 // Capture usage before processing choices.
-                // The final usage event may not contain choices.
+                // Final usage event may not contain choices.
                 if (chunk?.usage) {
+
                     finalUsage = chunk.usage;
-liveCompletionTokens = chunk.usage.completion_tokens ?? liveCompletionTokens;
 
-                let tokens_per_second = Number((liveCompletionTokens / elapsedSeconds).toFixed(2));
+                    liveCompletionTokens =
+                        chunk.usage.completion_tokens ??
+                        liveCompletionTokens;
 
-
-
-
-
+                    const tokens_per_second =
+                        elapsedSeconds > 0
+                            ? Number(
+                                (
+                                    liveCompletionTokens /
+                                    elapsedSeconds
+                                ).toFixed(2)
+                            )
+                            : 0;
 
                     {
-                    const line_log = [Date.now(),"stats",{
-                        prompt_tokens:
-                            finalUsage?.prompt_tokens ?? null,
-                        completion_tokens:
-                            finalUsage?.completion_tokens ?? null,
-                        total_tokens:
-                            finalUsage?.total_tokens ?? null,
-                            tokens_per_second,
-                    }];
+                        const line_log = [
+                            Date.now(),
+                            "stats",
+                            {
+                                prompt_tokens:
+                                    finalUsage?.prompt_tokens ?? null,
 
-                    const streamFn = system?.stream_fn;
-                    if (typeof streamFn === "function") {
-                        try {
-                            await streamFn(system.stream_id, line_log);
-                            return;
-                        } catch {
-                            // fall back to console so a broken stream fn can't kill the run
+                                completion_tokens:
+                                    finalUsage?.completion_tokens ?? null,
+
+                                total_tokens:
+                                    finalUsage?.total_tokens ?? null,
+
+                                tokens_per_second
+                            }
+                        ];
+
+                        const streamFn = system?.stream_fn;
+
+                        if (typeof streamFn === "function") {
+
+                            try {
+                                await streamFn(
+                                    system.stream_id,
+                                    line_log
+                                );
+
+                            } catch {
+                                console.log(JSON.stringify(line_log));
+                            }
+
+                        } else {
+                            console.log(JSON.stringify(line_log));
                         }
-                    } else {
-                        console.log(JSON.stringify(line_log));
                     }
-
-
-                    }
-                    
-
-
                 }
 
                 const choice = chunk?.choices?.[0];
@@ -305,8 +367,6 @@ liveCompletionTokens = chunk.usage.completion_tokens ?? liveCompletionTokens;
                 // Capture finish reason
                 if (choice?.finish_reason) {
                     finishReason = choice.finish_reason;
-
-                    
                 }
 
                 // Extract incoming content delta
@@ -319,9 +379,11 @@ liveCompletionTokens = chunk.usage.completion_tokens ?? liveCompletionTokens;
                 let chunkText = '';
 
                 if (typeof delta === 'string') {
+
                     chunkText = delta;
 
                 } else if (Array.isArray(delta)) {
+
                     chunkText = delta
                         .filter(item => item.type === 'text')
                         .map(item => item.text ?? '')
@@ -330,20 +392,21 @@ liveCompletionTokens = chunk.usage.completion_tokens ?? liveCompletionTokens;
 
                 if (!chunkText) continue;
 
+                // Time to first chunk
+                if (timeToFirstChunk === null) {
 
+                    timeToFirstChunk =
+                        Date.now() - streamStartTime;
 
-if (timeToFirstChunk === null) {
-    timeToFirstChunk = Date.now() - streamStartTime;
-
-    console.log(JSON.stringify([
-        Date.now(),
-        "stats",
-        { time_to_first_chunk_ms: timeToFirstChunk }
-    ]));
-}
-
-
-
+                    console.log(JSON.stringify([
+                        Date.now(),
+                        "stats",
+                        {
+                            time_to_first_chunk_ms:
+                                timeToFirstChunk
+                        }
+                    ]));
+                }
 
                 const now = Date.now();
 
@@ -369,41 +432,50 @@ if (timeToFirstChunk === null) {
 
                 // Log each incoming content chunk
                 {
-    const line_log = [Date.now(),"chunk",chunkText];
+                    const line_log = [
+                        Date.now(),
+                        "chunk",
+                        chunkText
+                    ];
 
-        const streamFn = system?.stream_fn;
-        if (typeof streamFn === "function") {
-            try {
-                await streamFn(system.stream_id, line_log);
-                return;
-            } catch {
-                // fall back to console so a broken stream fn can't kill the run
-            }
-        } else {
-            console.log(JSON.stringify(line_log));
-        }
-}
+                    const streamFn = system?.stream_fn;
 
+                    if (typeof streamFn === "function") {
+
+                        try {
+                            await streamFn(
+                                system.stream_id,
+                                line_log
+                            );
+
+                        } catch {
+                            console.log(JSON.stringify(line_log));
+                        }
+
+                    } else {
+                        console.log(JSON.stringify(line_log));
+                    }
+                }
 
                 // Log live chunk speed
-
                 {
-                const log_line = [Date.now(),"stats",{
-                        chunks_per_second: Number(
-                            instantChunksPerSecond.toFixed(2)
-                        ),
+                    const log_line = [
+                        Date.now(),
+                        "stats",
+                        {
+                            chunks_per_second: Number(
+                                instantChunksPerSecond.toFixed(2)
+                            ),
 
-                        avg_chunks_per_second: Number(
-                            averageChunksPerSecond.toFixed(2)
-                        ),
+                            avg_chunks_per_second: Number(
+                                averageChunksPerSecond.toFixed(2)
+                            ),
 
-                        chunks_received: chunkCount,
+                            chunks_received: chunkCount
+                        }
+                    ];
 
-                    }];
-                console.log(JSON.stringify(
-                    log_line
-                ));
-
+                    console.log(JSON.stringify(log_line));
                 }
 
                 lastChunkTime = now;
@@ -412,13 +484,16 @@ if (timeToFirstChunk === null) {
 
         // Read SSE stream
         while (!streamFinished) {
+
             const { value, done } = await reader.read();
 
             if (done) {
                 break;
             }
 
-            buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(value, {
+                stream: true
+            });
 
             // Split complete SSE events
             const events = buffer.split(/\r?\n\r?\n/);
@@ -426,6 +501,7 @@ if (timeToFirstChunk === null) {
             buffer = events.pop() ?? '';
 
             for (const event of events) {
+
                 await processSSEEvent(event);
 
                 if (streamFinished) break;
@@ -460,7 +536,7 @@ if (timeToFirstChunk === null) {
         const totalTokens =
             finalUsage?.total_tokens ?? null;
 
-        // Actual average TPS, based on API-reported completion tokens
+        // Actual average TPS
         const actualTPS =
             completionTokens !== null && totalElapsedSeconds > 0
                 ? completionTokens / totalElapsedSeconds
@@ -468,40 +544,46 @@ if (timeToFirstChunk === null) {
 
         // Final statistics
         {
-        const line_log = [Date.now(),'info', {
-            stats: {
-            chunks_received: chunkCount,
+            const line_log = [
+                Date.now(),
+                'info',
+                {
+                    stats: {
 
-            average_chunks_per_second: Number(
-                averageChunksPerSecond.toFixed(2)
-            ),
+                        chunks_received: chunkCount,
 
-            prompt_tokens: promptTokens,
+                        average_chunks_per_second: Number(
+                            averageChunksPerSecond.toFixed(2)
+                        ),
 
-            completion_tokens: completionTokens,
+                        prompt_tokens: promptTokens,
 
-            total_tokens: totalTokens,
+                        completion_tokens: completionTokens,
 
-            total_elapsed_seconds: Number(
-                totalElapsedSeconds.toFixed(2)
-            ),
+                        total_tokens: totalTokens,
 
-            actual_tokens_per_second:
-                actualTPS !== null
-                    ? Number(actualTPS.toFixed(2))
-                    : 'UNAVAILABLE',
+                        total_elapsed_seconds: Number(
+                            totalElapsedSeconds.toFixed(2)
+                        ),
 
-            finish_reason: finishReason,
-            time_to_first_chunk_ms:timeToFirstChunk,
+                        actual_tokens_per_second:
+                            actualTPS !== null
+                                ? Number(actualTPS.toFixed(2))
+                                : 'UNAVAILABLE',
 
-            usage_available: completionTokens !== null
-            }
-        }];
+                        finish_reason: finishReason,
 
-        console.log(JSON.stringify(line_log));
+                        time_to_first_chunk_ms:
+                            timeToFirstChunk,
+
+                        usage_available:
+                            completionTokens !== null
+                    }
+                }
+            ];
+
+            console.log(JSON.stringify(line_log));
         }
-    
-
 
         // Store complete assistant response
         messages.push({
@@ -511,13 +593,19 @@ if (timeToFirstChunk === null) {
 
         // Return either full messages or just the response
         if (set_value === "MESSAGES") {
+
             newContext[set_name] = messages;
 
         } else {
+
             if (multiverse_json_mode) {
+
                 try {
-                    newContext[set_name] = JSON.parse(lastMessage);
+                    newContext[set_name] =
+                        JSON.parse(lastMessage);
+
                 } catch (err) {
+
                     newContext[error_key] =
                         `Failed to parse JSON response: ${err.message}`;
 
@@ -525,18 +613,24 @@ if (timeToFirstChunk === null) {
                 }
 
             } else {
+
                 newContext[set_name] = lastMessage;
             }
         }
 
         // Store metadata
         newContext[`${set_name}_meta`] = {
+
             streaming: true,
+
             model,
+
             usage: finalUsage,
+
             messages,
 
             streaming_stats: {
+
                 chunks_received: chunkCount,
 
                 average_chunks_per_second: Number(
@@ -560,12 +654,10 @@ if (timeToFirstChunk === null) {
             }
         };
 
-       
-
         return [0, newContext];
 
     } catch (e) {
-       
+
         newContext[error_key] =
             `Request error: ${String(e)}`;
 
@@ -581,21 +673,18 @@ function validateNumberBetween(
     min: number,
     max: number,
 ): void {
+
     const [name, value] = Object.entries(obj)[0];
 
-    
     if (
         typeof value !== "number" ||
         !Number.isFinite(value) ||
         value < min ||
         value > max
     ) {
-        
 
         throw new TypeError(
             `${name} must be a number between ${min} and ${max}`
         );
     }
-
-    
 }

@@ -1,7 +1,47 @@
 #!/usr/bin/env node
-
+import { join } from 'path';
 import { readFile } from 'node:fs/promises';
+import { readFileSync, existsSync } from 'fs';
+
 import yaml from './vendor/js-yaml.min.js';
+
+// --- minimal .env loader (replaces dotenv) ---
+function loadEnv(file = '.env') {
+  const path = join(process.cwd(), file);
+  if (!existsSync(path)) return;
+
+  const parsed = {};
+  const lines = readFileSync(path, 'utf8').split('\n');
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue; // skip blanks & comments
+
+    const clean = trimmed.replace(/^export\s+/, ''); // optional "export " prefix
+    const eq = clean.indexOf('=');
+    if (eq === -1) continue;
+
+    const key = clean.slice(0, eq).trim();
+    let val = clean.slice(eq + 1).trim();
+
+    // strip surrounding quotes: "SOME ENV" → SOME ENV
+    if ((val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+
+    if (key) parsed[key] = val; // last one wins within the file
+  }
+
+  // apply to process.env only if not already set (shell env takes precedence)
+  for (const [k, v] of Object.entries(parsed)) {
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+}
+
+console.log(JSON.stringify([Date.now(), "info", 'Loading .env']));
+loadEnv(); // reads ./.env from current working directory
+
 
 function parseArgs(argv) {
   let workflowFile = null;

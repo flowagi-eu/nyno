@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/ai-multiverse-text/command.jt"],
+  "sourcesContent": ["#!/usr/bin/env node\nimport { multiverse_normal } from './lib/normal.jt';\n\nexport async function ai_multiverse_text(args, context) {\n\treturn multiverse_normal(args,context);\n}\n"],
+  "mappings": ";AACA,SAAS,yBAAyB;AAElC,eAAsB,mBAAmB,MAAM,SAAS;AACvD,SAAO,kBAAkB,MAAK,OAAO;AACtC;",
+  "names": []
+}

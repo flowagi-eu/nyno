@@ -2,8 +2,8 @@
  * Nyno Directory Create Extension
  * args[0] = directory path to create
  */
-export async function nyno_mkdir(args, context) {
-  const fs_write = context.system.context.fs_write;
+export async function mkdir(args, context) {
+  const fs_write = context.system.fs_write;
   const dirPath = args?.[0];
 
   const setName = context?.set ?? "prev";

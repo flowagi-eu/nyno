@@ -10,9 +10,13 @@ cd "$ROOT"
 # Build Rust runner
 (
     cd backend/rust-runner
+    echo "building rust runner"
     bash build.sh
+    echo "building precompiled wasm components"
     cargo run --release --bin precompile-components # for wasmc
 )
+
+echo "precompiled-components check"
 
 # Prevent duplicate instances
 if [[ -f "$PID_FILE" ]]; then
@@ -65,7 +69,7 @@ export NODE_OPTIONS="--max-old-space-size=$MAX_MEMORY_MB ${NODE_OPTIONS:-}"
 echo "Node.js memory limit: ${MAX_MEMORY_MB} MB"
 
 
-jt dev-server.js &
+scripts/jt/bin/jt.js dev-server.js &
 CHILD_PIDS+=("$!")
 
 backend/rust-runner/target/release/nyno-wasm-runner &

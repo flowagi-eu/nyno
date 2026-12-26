@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/context-set/command.jt"],
+  "sourcesContent": ["export function context_set(args,context){\n  const [key,value] = args;\n  return main(key,value);\n}\n\nfunction main(key, value) {\n  if (typeof key !== \"string\") { throw new TypeError(\"key must be string\"); }\n\n  const newContext = {};\n  newContext[key] = value;\n  return [0,newContext];\n}\n"],
+  "mappings": "AAAO,SAAS,YAAY,MAAK,SAAQ;AACvC,QAAM,CAAC,KAAI,KAAK,IAAI;AACpB,SAAO,KAAK,KAAI,KAAK;AACvB;AAEA,SAAS,KAAK,KAAK,OAAO;AACxB,MAAI,OAAO,QAAQ,UAAU;AAAE,UAAM,IAAI,UAAU,oBAAoB;AAAA,EAAG;AAE1E,QAAM,aAAa,CAAC;AACpB,aAAW,GAAG,IAAI;AAClB,SAAO,CAAC,GAAE,UAAU;AACtB;",
+  "names": []
+}

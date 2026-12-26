@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/ai-opper-text/command.jt"],
+  "sourcesContent": ["#!/usr/bin/env node\nimport { opper_normal } from './lib/normal.jt';\n\nexport async function ai_opper_text(args, context) {\n\treturn opper_normal(args,context);\n}\n"],
+  "mappings": ";AACA,SAAS,oBAAoB;AAE7B,eAAsB,cAAc,MAAM,SAAS;AAClD,SAAO,aAAa,MAAK,OAAO;AACjC;",
+  "names": []
+}

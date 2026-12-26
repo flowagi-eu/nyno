@@ -6,7 +6,6 @@ import { createSandboxFs } from './sandboxfs.config.ts';
 
 import path from 'node:path';
 
-/*
 const defaultDirs = [
   path.join(process.cwd(), 'backend', 'extensions'),
   path.join(process.cwd(), 'my-extensions'),
@@ -17,8 +16,6 @@ const dirs = (process.env.NYNO_EXTENSION_DIRS ?? defaultDirs.join(","))
   .map(p => p.trim())
   .filter(Boolean);
 
-loadAllExtensions(dirs);
-*/
 
 
 

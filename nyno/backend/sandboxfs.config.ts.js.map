@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/sandboxfs.config.ts"],
+  "sourcesContent": ["import { sandbox_fs } from './shared-libs/sandbox-fs/SandboxFS.js';\n\nlet cached = null;\n\nexport async function createSandboxFs() {\n  if (cached) {\n    return cached;\n  }\n\n  const [readPairs,writePairs] = getReadWritePairs();\n  const fs = sandbox_fs(readPairs, writePairs);\n  cached = fs;\n  return fs;\n}\n\nexport function getReadWritePairs() {\n  const readPairs = {'/':'/'};\n  const writePairs = {'/':'/'};\n  return [readPairs,writePairs];\n}\n"],
+  "mappings": "AAAA,SAAS,kBAAkB;AAE3B,IAAI,SAAS;AAEb,eAAsB,kBAAkB;AACtC,MAAI,QAAQ;AACV,WAAO;AAAA,EACT;AAEA,QAAM,CAAC,WAAU,UAAU,IAAI,kBAAkB;AACjD,QAAM,KAAK,WAAW,WAAW,UAAU;AAC3C,WAAS;AACT,SAAO;AACT;AAEO,SAAS,oBAAoB;AAClC,QAAM,YAAY,EAAC,KAAI,IAAG;AAC1B,QAAM,aAAa,EAAC,KAAI,IAAG;AAC3B,SAAO,CAAC,WAAU,UAAU;AAC9B;",
+  "names": []
+}

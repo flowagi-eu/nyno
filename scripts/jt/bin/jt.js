@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { register } from "node:module";
+import { registerHooks } from "node:module";
 import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,11 +27,12 @@ process.argv = [
   scriptPath,
   ...args,
 ];
+
 process.env.JT_SCRIPT_DIR = scriptDir;
 
-register("./loader.js", {
-  parentURL: import.meta.url,
-});
+const { load } = await import("./loader.js");
+
+registerHooks({ load });
 
 await import(pathToFileURL(scriptPath).href);
 
