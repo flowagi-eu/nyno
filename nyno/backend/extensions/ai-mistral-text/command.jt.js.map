@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/ai-mistral-text/command.jt"],
-  "sourcesContent": ["#!/usr/bin/env node\nimport { mistral_normal } from './lib/normal.jt';\n\nexport async function ai_mistral_text(args, context) {\n\treturn mistral_normal(args,context);\n}\n"],
-  "mappings": ";AACA,SAAS,sBAAsB;AAE/B,eAAsB,gBAAgB,MAAM,SAAS;AACpD,SAAO,eAAe,MAAK,OAAO;AACnC;",
-  "names": []
-}

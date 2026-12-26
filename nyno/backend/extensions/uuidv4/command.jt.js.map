@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/uuidv4/command.jt"],
-  "sourcesContent": ["import crypto from \"crypto\";\n\nexport function uuidv4(args=[], context={}){\n  const setName = context.set ?? 'prev';\n  return main(setName);\n}\n\nfunction main(setName) {\n  if (typeof setName !== \"string\") { throw new TypeError(\"setName must be string\"); }\n\n  const uuid =\n    typeof crypto.randomuuid === \"function\"\n      ? crypto.randomuuid()\n      : \"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx\".replace(/[xy]/g, c => {\n          const r = (Math.random() * 16) | 0;\n          const v = c === \"x\" ? r : (r & 0x3) | 0x8;\n          return v.toString(16);\n        });\n\n  const newContext = {};\n  newContext[setName] = uuid;\n  return [0, newContext];\n}\n"],
-  "mappings": "AAAA,OAAO,YAAY;AAEZ,SAAS,OAAO,OAAK,CAAC,GAAG,UAAQ,CAAC,GAAE;AACzC,QAAM,UAAU,QAAQ,OAAO;AAC/B,SAAO,KAAK,OAAO;AACrB;AAEA,SAAS,KAAK,SAAS;AACrB,MAAI,OAAO,YAAY,UAAU;AAAE,UAAM,IAAI,UAAU,wBAAwB;AAAA,EAAG;AAElF,QAAM,OACJ,OAAO,OAAO,eAAe,aACzB,OAAO,WAAW,IAClB,uCAAuC,QAAQ,SAAS,OAAK;AAC3D,UAAM,IAAK,KAAK,OAAO,IAAI,KAAM;AACjC,UAAM,IAAI,MAAM,MAAM,IAAK,IAAI,IAAO;AACtC,WAAO,EAAE,SAAS,EAAE;AAAA,EACtB,CAAC;AAEP,QAAM,aAAa,CAAC;AACpB,aAAW,OAAO,IAAI;AACtB,SAAO,CAAC,GAAG,UAAU;AACvB;",
-  "names": []
-}

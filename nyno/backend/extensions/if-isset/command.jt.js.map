@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/if-isset/command.jt"],
-  "sourcesContent": ["// returns [0,object] on success, default\n// returns [-1,{error}] on critical error\n// returns [n,{object}] for custom next node (0=most left node, 1=one next, 2=second next)\nexport function nyno_if_isset(args = [], context = {}) {\n    const setName = context.set ?? 'prev';\n\n    if (!args || args.length < 1) {\n        context[`${setName}.usage`] = 'Usage: if_isset \"key\" or if_isset \"key1\" \"key2\" ...';\n        return [-1, context];\n    }\n\n    return main(setName, args, context);\n}\n\nfunction main(setName,keys,context) {\n  if (typeof setName !== \"string\") { throw new TypeError(\"setName must be string\"); }\n\n    const newContext = {};\n\n    // Check if all keys exist in context\n    const allExist = keys.every(key => key in context);\n\n    return [allExist ? 0 : 1, {}];\n}\n"],
-  "mappings": "AAGO,SAAS,cAAc,OAAO,CAAC,GAAG,UAAU,CAAC,GAAG;AACnD,QAAM,UAAU,QAAQ,OAAO;AAE/B,MAAI,CAAC,QAAQ,KAAK,SAAS,GAAG;AAC1B,YAAQ,GAAG,OAAO,QAAQ,IAAI;AAC9B,WAAO,CAAC,IAAI,OAAO;AAAA,EACvB;AAEA,SAAO,KAAK,SAAS,MAAM,OAAO;AACtC;AAEA,SAAS,KAAK,SAAQ,MAAK,SAAS;AAClC,MAAI,OAAO,YAAY,UAAU;AAAE,UAAM,IAAI,UAAU,wBAAwB;AAAA,EAAG;AAEhF,QAAM,aAAa,CAAC;AAGpB,QAAM,WAAW,KAAK,MAAM,SAAO,OAAO,OAAO;AAEjD,SAAO,CAAC,WAAW,IAAI,GAAG,CAAC,CAAC;AAChC;",
-  "names": []
-}

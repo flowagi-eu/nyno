@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["/home/user/projects/workflows-agi/open-source/nyno/backend/extensions/echo/command.jt"],
-  "sourcesContent": ["export function echo(args,context){\n    let setName = context['set'] ?? 'prev';\n    return main(setName, args);\n}\n\nexport function main(setName, args) {\n  if (typeof setName !== \"string\") { throw new TypeError(\"setName must be string\"); }\n\n    const newContext = {};\n    if(args.length == 1) {\n\t    newContext[setName] = args[0];\n\t} else {\n\t    newContext[setName] = args;\n\t}\n\t\n    return [0, newContext];\n}\n"],
-  "mappings": "AAAO,SAAS,KAAK,MAAK,SAAQ;AAC9B,MAAI,UAAU,QAAQ,KAAK,KAAK;AAChC,SAAO,KAAK,SAAS,IAAI;AAC7B;AAEO,SAAS,KAAK,SAAS,MAAM;AAClC,MAAI,OAAO,YAAY,UAAU;AAAE,UAAM,IAAI,UAAU,wBAAwB;AAAA,EAAG;AAEhF,QAAM,aAAa,CAAC;AACpB,MAAG,KAAK,UAAU,GAAG;AACpB,eAAW,OAAO,IAAI,KAAK,CAAC;AAAA,EAChC,OAAO;AACH,eAAW,OAAO,IAAI;AAAA,EAC1B;AAEG,SAAO,CAAC,GAAG,UAAU;AACzB;",
-  "names": []
-}
